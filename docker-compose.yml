@@ -1,0 +1,26 @@
+# Local PostgreSQL 18.7 for PulseOps (PULSE-103). Optional: you can use a locally
+# installed PostgreSQL instead. Start with `npm run db:up`, stop with `npm run db:down`.
+# Creates pulseops_dev and pulseops_test with user/password postgres/postgres (local only).
+services:
+  db:
+    image: postgres:18.7
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: pulseops_dev
+    ports:
+      # Change PULSEOPS_DB_PORT (e.g. 5433) if a local PostgreSQL already uses 5432.
+      - "${PULSEOPS_DB_PORT:-5432}:5432"
+    volumes:
+      # PostgreSQL 18 images keep their data under /var/lib/postgresql.
+      - pulseops-db:/var/lib/postgresql
+      # Runs once, on the first start of an empty volume: creates pulseops_test.
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d pulseops_dev"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  pulseops-db:
