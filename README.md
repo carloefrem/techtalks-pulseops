@@ -306,6 +306,18 @@ feature/PULSE-12-monitor-list
 
 Everyone must contribute to multiple areas of the application, including frontend, backend, database, testing, and documentation.
 
+### Automatic checks (CI)
+
+Every pull request to `main`, and every push to `main`, runs [`.github/workflows/ci.yml`](.github/workflows/ci.yml) on GitHub Actions with Node 24.22.3:
+
+| Job | What it runs |
+|---|---|
+| Backend (typecheck, test, build) | `npm ci`, `db:generate`, `typecheck`, `npm test`, `build` in `backend/` |
+| Backend database tests (PostgreSQL 18.7) | A throwaway PostgreSQL 18.7, then `db:test:prepare`, `test:db` and `docs/database/verify.sql` |
+| Frontend (lint, test, build) | `npm ci`, `lint`, `npm test`, `build` in `frontend/` |
+
+**Reading a failure:** on the PR, a red ✗ next to a job means it failed. Click **Details**, open the red step, and scroll to the first error. Run the same command locally in that folder (for example `npm test` in `backend/`) to reproduce it. Merge only when all three jobs show a green ✓.
+
 ## 14. Setup Checklist
 
 - [ ] VS Code installed
