@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { loadEnv } from "../../src/config/env.js";
 
@@ -30,6 +31,18 @@ describe("loadEnv", () => {
     const { JWT_SECRET: _omit, ...withoutSecret } = valid;
     expect(() => loadEnv(withoutSecret)).toThrow(/JWT_SECRET/);
     expect(() => loadEnv({ ...valid, JWT_SECRET: "short" })).toThrow(/JWT_SECRET/);
+  });
+
+  it("rejects the .env.example placeholder JWT_SECRET in every environment", () => {
+    const placeholder = readFileSync(new URL("../../.env.example", import.meta.url), "utf8").match(
+      /^JWT_SECRET="?([^"\n]+)"?$/m,
+    )?.[1];
+    expect(placeholder).toBeDefined();
+    for (const NODE_ENV of ["development", "test", "production"]) {
+      expect(() => loadEnv({ ...valid, NODE_ENV, JWT_SECRET: placeholder })).toThrow(/placeholder/);
+    }
+    // Case and surrounding spaces don't get around it.
+    expect(() => loadEnv({ ...valid, JWT_SECRET: "  REPLACE-WITH-something-long-enough-to-pass-32" })).toThrow(/placeholder/);
   });
 
   it("defaults TRUST_PROXY to 0 and reads it as a number", () => {

@@ -11,7 +11,14 @@ const EnvSchema = z.object({
   FRONTEND_ORIGIN: z.url({ protocol: /^https?$/ }),
   DATABASE_URL: z.string().regex(/^postgres(ql)?:\/\//, "must start with postgresql://"),
   // Signs the session JWT (PULSE-87). Long and random; different per environment; never committed.
-  JWT_SECRET: z.string().min(32, "must be at least 32 characters (generate one, see backend/README.md)"),
+  // The .env.example placeholder is rejected everywhere: it's public, so sessions signed with it
+  // could be forged by anyone who has read the repository.
+  JWT_SECRET: z
+    .string()
+    .min(32, "must be at least 32 characters (generate one, see backend/README.md)")
+    .refine((value) => !value.trim().toLowerCase().startsWith("replace-with"), {
+      message: "still has the .env.example placeholder; generate a real secret (see backend/README.md)",
+    }),
   // Reverse proxies in front of the API (0 locally; usually 1 on a hosting platform). Rate limits use the client IP.
   TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(0),
 });
