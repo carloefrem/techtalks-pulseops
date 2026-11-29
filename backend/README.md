@@ -68,7 +68,9 @@ Never commit `.env`. It is already in `.gitignore`.
 - **Headers:** `helmet` with a strict CSP (`default-src 'none'`), since the API serves only JSON. No `X-Powered-By`.
 - **CORS:** only `FRONTEND_ORIGIN` gets `Access-Control-*` headers (with credentials). Any other origin gets none.
 - **Body size:** JSON bodies over 100 kb get `413 PAYLOAD_TOO_LARGE`.
-- **Rate limits:** `POST /api/auth/login` and `/register` share 10 requests per 15 minutes per client IP, then `429 RATE_LIMITED` with `Retry-After`. `manualCheckRateLimiter()` (6 per minute per signed-in user) is ready for `POST /api/monitors/:id/checks` (PULSE-92): mount it after `requireAuth`.
+- **Rate limits:** `POST /api/auth/login` and `/register` share 10 requests per 15 minutes per client IP, then `429 RATE_LIMITED` with `Retry-After`. `manualCheckRateLimiter()` (6 per minute per signed-in user) is ready for `POST /api/monitors/:id/checks` (PULSE-92): mount it after `requireAuth`, which provides the `res.locals.userId` it keys on.
+- **Behind a proxy:** set `TRUST_PROXY=1` when deployed, or every client shares the proxy's IP and one budget. With `TRUST_PROXY=0` (local), a spoofed `X-Forwarded-For` is ignored.
+- **Known limitations (MVP):** the counters live in memory, so they reset when the server restarts and aren't shared if several API instances run (a Redis store would fix both). Successful logins count toward the limit too, which is fine at 10 per 15 minutes.
 
 ## Database and migrations
 

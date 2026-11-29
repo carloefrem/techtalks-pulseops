@@ -4,6 +4,8 @@ import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { createApp } from "../../src/app.js";
 import { manualCheckRateLimiter } from "../../src/middleware/security.js";
+import { requireAuth } from "../../src/middleware/requireAuth.js";
+import { createSessionToken } from "../../src/modules/auth/session.js";
 import { errorHandler } from "../../src/middleware/errorHandler.js";
 import { MemoryUserRepository } from "../support/memoryUserRepository.js";
 
@@ -49,7 +51,8 @@ describe("security headers (helmet)", () => {
     const res = await fetch(`${baseUrl}/api/health`);
     expect(res.headers.get("x-content-type-options")).toBe("nosniff");
     expect(res.headers.get("content-security-policy")).toMatch(/default-src 'none'/);
-    expect(res.headers.get("x-frame-options")).toBe("SAMEORIGIN");
+    expect(res.headers.get("x-frame-options")).toBe("DENY");
+    expect(res.headers.get("content-security-policy")).toMatch(/frame-ancestors 'none'/);
     expect(res.headers.get("strict-transport-security")).toMatch(/max-age=/);
     expect(res.headers.get("x-powered-by")).toBeNull();
   });
@@ -113,6 +116,98 @@ describe("auth rate limiting", () => {
   it("does not rate-limit other routes", async () => {
     expect((await fetch(`${baseUrl}/api/health`)).status).toBe(200);
     expect((await fetch(`${baseUrl}/api/auth/me`)).status).toBe(401);
+  });
+});
+
+describe("rate limiter details (Majd's review)", () => {
+  const authApp = (trustProxy?: number) =>
+    createApp({
+      frontendOrigin: FRONTEND,
+      auth: {
+        users: new MemoryUserRepository(),
+        session: { jwtSecret: "security-test-secret-at-least-32-chars!", secureCookies: false },
+        bcryptCost: 4,
+      },
+      authRateLimit: { windowMs: 60_000, max: 2 },
+      ...(trustProxy === undefined ? {} : { trustProxy }),
+    });
+
+  async function loginAs(url: string, forwardedFor: string) {
+    return fetch(`${url}/api/auth/login`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-forwarded-for": forwardedFor },
+      body: JSON.stringify({ email: "x@example.com", password: "wrong-password" }),
+    });
+  }
+
+  it("with TRUST_PROXY=1, clients behind the proxy get separate budgets", async () => {
+    const { server: s, url } = await listen(authApp(1));
+    try {
+      expect((await loginAs(url, "203.0.113.10")).status).toBe(401);
+      expect((await loginAs(url, "203.0.113.10")).status).toBe(401);
+      expect((await loginAs(url, "203.0.113.10")).status).toBe(429);
+      // A different client IP from the proxy still has its own budget.
+      expect((await loginAs(url, "203.0.113.20")).status).toBe(401);
+    } finally {
+      await new Promise<void>((resolve) => s.close(() => resolve()));
+    }
+  });
+
+  it("without TRUST_PROXY, a spoofed X-Forwarded-For does not reset the budget", async () => {
+    const { server: s, url } = await listen(authApp());
+    try {
+      expect((await loginAs(url, "198.51.100.1")).status).toBe(401);
+      expect((await loginAs(url, "198.51.100.2")).status).toBe(401);
+      expect((await loginAs(url, "198.51.100.3")).status).toBe(429);
+    } finally {
+      await new Promise<void>((resolve) => s.close(() => resolve()));
+    }
+  });
+
+  it("CORS preflights don't use up the login budget", async () => {
+    const { server: s, url } = await listen(authApp());
+    try {
+      for (let i = 0; i < 5; i += 1) {
+        await fetch(`${url}/api/auth/login`, {
+          method: "OPTIONS",
+          headers: { Origin: FRONTEND, "Access-Control-Request-Method": "POST" },
+        });
+      }
+      expect((await loginAs(url, "x")).status).toBe(401);
+      expect((await loginAs(url, "x")).status).toBe(401);
+      expect((await loginAs(url, "x")).status).toBe(429);
+    } finally {
+      await new Promise<void>((resolve) => s.close(() => resolve()));
+    }
+  });
+});
+
+describe("manual check rate limiter with the real requireAuth", () => {
+  it("keys on the user ID that requireAuth puts in res.locals.userId", async () => {
+    const session = { jwtSecret: "security-test-secret-at-least-32-chars!", secureCookies: false };
+    const app = express();
+    app.post(
+      "/check",
+      requireAuth(session),
+      manualCheckRateLimiter({ windowMs: 60_000, max: 1 }),
+      (_req, res) => {
+        res.status(201).json({ ok: true });
+      },
+    );
+    app.use(errorHandler);
+    const { server: s, url } = await listen(app);
+    const cookieFor = async (id: bigint) => `pulseops_session=${await createSessionToken(id, session)}`;
+    try {
+      const hit = async (id: bigint) => fetch(`${url}/check`, { method: "POST", headers: { cookie: await cookieFor(id) } });
+      expect((await hit(1n)).status).toBe(201);
+      expect((await hit(1n)).status).toBe(429);
+      // Same IP, different signed-in user: separate budget, so the key really is the user ID.
+      expect((await hit(2n)).status).toBe(201);
+      // No session: requireAuth answers 401 before the limiter runs.
+      expect((await fetch(`${url}/check`, { method: "POST" })).status).toBe(401);
+    } finally {
+      await new Promise<void>((resolve) => s.close(() => resolve()));
+    }
   });
 });
 

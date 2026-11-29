@@ -16,6 +16,8 @@ export function securityHeaders(): RequestHandler {
   return helmet({
     contentSecurityPolicy: { directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] } },
     crossOriginResourcePolicy: { policy: "same-site" },
+    // Matches CSP frame-ancestors 'none' (older browsers only read X-Frame-Options).
+    frameguard: { action: "deny" },
   });
 }
 
