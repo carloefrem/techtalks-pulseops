@@ -1,59 +1,59 @@
 # PulseOps – Repository Structure and Branching Conventions
 
-## 1. Proposed Folder Structure
+## 1. Repository Structure
 
-PulseOps will use a monorepo structure, keeping the frontend, backend, monitoring worker, and documentation in one GitHub repository.
+PulseOps is a monorepo: frontend, backend (including the monitoring worker) and documentation live in one GitHub repository. This section describes the structure as it currently exists on `main`. For details, see [docs/backend/README.md](../backend/README.md) and [docs/frontend/README.md](../frontend/README.md).
 
+```
 techtalks-pulseops/
-│
-├── frontend/                 # React application (planned)
-│   └── src/
-│       ├── components/
-│       ├── pages/
-│       ├── services/
-│       ├── hooks/
-│       └── assets/
-│
-├── backend/                  # Express REST API (existing)
+├── backend/                  # Express REST API, monitoring logic and worker
 │   ├── src/
-│   │   ├── config/
-│   │   ├── controllers/
+│   │   ├── modules/<feature>/    # *.routes.ts, *.service.ts, *.schemas.ts
+│   │   ├── monitoring/           # URL policy, HTTP check
+│   │   ├── worker/               # Background worker (separate process)
 │   │   ├── middleware/
-│   │   ├── routes/
-│   │   ├── services/
-│   │   └── utils/
-│   ├── prisma/
-│   └── tests/
+│   │   ├── db/
+│   │   └── lib/
+│   ├── prisma/               # Database schema and migrations
+│   ├── tests/
+│   └── .env.example
 │
-├── monitoring-worker/        # Background monitoring (planned)
-│   └── src/
-│       ├── jobs/
-│       ├── services/
-│       └── config/
+├── frontend/                 # React application
+│   ├── src/
+│   │   ├── api/
+│   │   ├── auth/
+│   │   ├── components/
+│   │   ├── pages/
+│   │   ├── config/
+│   │   └── test/
+│   └── .env.example
 │
 ├── docs/                     # Project documentation
-│   └── architecture/
+│   ├── architecture/
+│   ├── backend/
+│   └── frontend/
 │
 ├── .gitignore
-├── README.md
-└── .env.example
+└── README.md
+```
 
 ### Folder Responsibilities
 
 | Folder | Responsibility |
 |---|---|
+| backend/ | Express API, monitoring logic and the background worker |
 | frontend/ | React user interface |
-| backend/ | Express API and business logic |
-| monitoring-worker/ | Background monitoring tasks |
 | docs/ | Technical documentation |
-| prisma/ | Database schema and migrations |
-| tests/ | Automated testing |
+| backend/prisma/ | Database schema and migrations |
+| backend/tests/ | Backend automated tests |
 
-Note: Existing folders are identified separately from planned folders. The structure can evolve as development progresses.
+### Environment Files
+
+There is no root `.env.example`. Each app has its own: `backend/.env.example` and `frontend/.env.example`.
 
 ## 2. Branching Conventions
 
-The team will use a main-based branching workflow.
+The team uses a main-based branching workflow.
 
 ### Branch Naming Format
 
@@ -65,7 +65,7 @@ The team will use a main-based branching workflow.
 |---|---|---|
 | feature/ | New functionality | feature/PULSE-75-user-auth |
 | fix/ | Bug fixes | fix/PULSE-76-login-error |
-| docs/ | Documentation | docs/PULSE-77-api-documentation |
+| docs/ | Documentation | docs/PULSE-48-repo-structure |
 | refactor/ | Code improvements | refactor/PULSE-78-cleanup |
 | test/ | Testing | test/PULSE-79-api-tests |
 | chore/ | Maintenance | chore/PULSE-80-dependencies |
@@ -79,21 +79,22 @@ The team will use a main-based branching workflow.
 5. Push the branch to GitHub.
 6. Open a Pull Request targeting main.
 7. Request a review from another developer.
-8. Merge after approval and successful checks.
+8. Merge after approval and successful checks, using **Squash and merge**.
 
 ### Branching Rules
 
-- Developers should not commit directly to main.
-- Each Jira task should have its own branch.
-- Every branch must include its Jira ticket ID.
-- Pull Requests must be reviewed before merging.
+- `main` is protected: changes go through a Pull Request with 1 approval, and all conversations must be resolved before merging.
+- Developers do not commit directly to main.
+- Each Jira task has its own branch.
+- Every branch name includes its Jira ticket ID.
+- Pull Requests are merged with **Squash and merge**.
 - Merged branches should be deleted.
 - Developers should keep their branches synchronized with main.
 
 ## 3. Benefits
 
 - Keeps the repository organized.
-- Separates frontend, backend, and monitoring responsibilities.
+- Separates frontend and backend responsibilities.
 - Makes collaboration easier.
 - Connects Git branches to Jira tasks.
 - Reduces the risk of unreviewed changes.
