@@ -8,6 +8,31 @@ API Uptime Monitoring & Incident Tracking Platform
 **Team:** Carlo, Gaelle, Mirla, Majd  
 **Status:** Initial setup and planning
 
+## Quick start
+
+From the repository root, with Node.js 24.22.3:
+
+```powershell
+Copy-Item backend\.env.example backend\.env   # first: setup's Prisma step needs this file to exist
+npm run setup          # installs root, backend and frontend packages and generates Prisma Client
+```
+
+Then open `backend\.env` and put your database user/password in `DATABASE_URL` and `TEST_DATABASE_URL`.
+
+**Database:** pick one option.
+- **Docker** (optional): `npm run db:up` starts PostgreSQL 18.7 with `pulseops_dev` and `pulseops_test`, user/password `postgres`/`postgres`. Stop it with `npm run db:down`. If a local PostgreSQL already uses port 5432, set `PULSEOPS_DB_PORT=5433` first and use that port in `.env`.
+- **Local PostgreSQL 18.7**: create `pulseops_dev` and `pulseops_test` in pgAdmin (section 11).
+
+Then:
+
+```powershell
+npm run db:migrate     # applies migrations to pulseops_dev and pulseops_test
+npm run dev            # backend on http://localhost:3001 and frontend on http://localhost:5173, together
+npm test               # backend and frontend tests
+```
+
+Open http://localhost:5173. The starter page shows whether the API is online. If PowerShell blocks npm scripts, use `npm.cmd`.
+
 ## Contents
 
 1. [Project Overview](#1-project-overview)

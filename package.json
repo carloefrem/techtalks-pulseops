@@ -1,0 +1,19 @@
+{
+  "name": "pulseops",
+  "private": true,
+  "description": "PulseOps monorepo scripts: run backend and frontend together, manage the local database",
+  "engines": {
+    "node": ">=24.22.3"
+  },
+  "scripts": {
+    "setup": "npm ci && npm --prefix backend ci && npm --prefix frontend ci && npm --prefix backend run db:generate",
+    "dev": "concurrently --names api,web --prefix-colors blue,green --kill-others-on-fail \"npm --prefix backend run dev\" \"npm --prefix frontend run dev\"",
+    "db:up": "docker compose up -d --wait db",
+    "db:down": "docker compose down",
+    "db:migrate": "npm --prefix backend run db:deploy && npm --prefix backend run db:test:prepare",
+    "test": "npm --prefix backend test && npm --prefix frontend test"
+  },
+  "devDependencies": {
+    "concurrently": "10.0.7"
+  }
+}
