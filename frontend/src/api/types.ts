@@ -49,3 +49,104 @@ export interface LoginInput {
   email: string
   password: string
 }
+
+/** Health state of a monitor from its checks. `unknown` until the first check ("not yet checked"). */
+export type MonitorStatus = 'unknown' | 'up' | 'down'
+
+/**
+ * One check attempt (docs/api/openapi.yaml CheckResult).
+ * `httpStatus` and `responseTimeMs` are null when there was no HTTP response (timeout, DNS, TLS…).
+ * `durationMs` is always present.
+ */
+export interface CheckResult {
+  id: string
+  monitorId: string
+  checkedAt: string
+  isUp: boolean
+  httpStatus: number | null
+  responseTimeMs: number | null
+  durationMs: number
+  errorMessage: string | null
+}
+
+/** docs/api/openapi.yaml Monitor */
+export interface Monitor {
+  id: string
+  name: string
+  url: string
+  httpMethod: 'GET' | 'HEAD'
+  intervalSeconds: number
+  timeoutMs: number
+  expectedStatus: number | null
+  isActive: boolean
+  currentStatus: MonitorStatus
+  lastCheckedAt: string | null
+  nextCheckAt: string
+  latestCheck: CheckResult | null
+  openIncidentId: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+/** GET /api/monitors/{id} → 200 */
+export interface MonitorResponse {
+  monitor: Monitor
+}
+
+/** GET /api/monitors/{id}/checks → 200 (newest first) */
+export interface ChecksPage {
+  checks: CheckResult[]
+  nextBefore: string | null
+}
+
+/** POST /api/monitors/{id}/checks → 201 */
+export interface RunCheckResponse {
+  check: CheckResult
+  monitor: Monitor
+}
+
+export type IncidentStatus = 'open' | 'resolved'
+
+/**
+ * docs/api/openapi.yaml IncidentSummary.
+ * `severity` is kept as a string because its values are still being aligned (PULSE-112).
+ */
+export interface IncidentSummary {
+  id: string
+  monitorId: string
+  monitorName: string
+  monitorCurrentStatus: MonitorStatus
+  status: IncidentStatus
+  severity: string
+  startedAt: string
+  resolvedAt: string | null
+  cause: string | null
+  createdAt: string
+}
+
+export interface IncidentNote {
+  id: string
+  body: string
+  createdAt: string
+}
+
+/** One incident with its notes, oldest first. */
+export interface Incident extends IncidentSummary {
+  notes: IncidentNote[]
+}
+
+/** GET /api/incidents → 200 (newest first, without notes) */
+export interface IncidentsPage {
+  incidents: IncidentSummary[]
+  nextBefore: string | null
+}
+
+/** GET /api/incidents/{id}, POST /api/incidents/{id}/resolve → 200 */
+export interface IncidentResponse {
+  incident: Incident
+}
+
+/** POST /api/incidents/{id}/notes → 201 */
+export interface IncidentNoteResponse {
+  note: IncidentNote
+}
