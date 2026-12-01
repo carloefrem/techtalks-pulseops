@@ -1,9 +1,11 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { loadEnv } from "../../src/config/env.js";
 
 const valid = {
   FRONTEND_ORIGIN: "http://localhost:5173",
   DATABASE_URL: "postgresql://user:pass@localhost:5432/pulseops_dev",
+  JWT_SECRET: "test-secret-that-is-at-least-32-characters-long",
 };
 
 describe("loadEnv", () => {
@@ -23,6 +25,24 @@ describe("loadEnv", () => {
 
   it("rejects a DATABASE_URL that is not PostgreSQL", () => {
     expect(() => loadEnv({ ...valid, DATABASE_URL: "mysql://x" })).toThrow(/DATABASE_URL/);
+  });
+
+  it("fails clearly when JWT_SECRET is missing or too short", () => {
+    const { JWT_SECRET: _omit, ...withoutSecret } = valid;
+    expect(() => loadEnv(withoutSecret)).toThrow(/JWT_SECRET/);
+    expect(() => loadEnv({ ...valid, JWT_SECRET: "short" })).toThrow(/JWT_SECRET/);
+  });
+
+  it("rejects the .env.example placeholder JWT_SECRET in every environment", () => {
+    const placeholder = readFileSync(new URL("../../.env.example", import.meta.url), "utf8").match(
+      /^JWT_SECRET="?([^"\n]+)"?$/m,
+    )?.[1];
+    expect(placeholder).toBeDefined();
+    for (const NODE_ENV of ["development", "test", "production"]) {
+      expect(() => loadEnv({ ...valid, NODE_ENV, JWT_SECRET: placeholder })).toThrow(/placeholder/);
+    }
+    // Case and surrounding spaces don't get around it.
+    expect(() => loadEnv({ ...valid, JWT_SECRET: "  REPLACE-WITH-something-long-enough-to-pass-32" })).toThrow(/placeholder/);
   });
 
   it("rejects an invalid PORT", () => {

@@ -1,12 +1,12 @@
 # PulseOps REST API contract (PULSE-26)
 
-**Status:** Draft, waiting for Majd's review. No API code exists yet.
+**Status:** Merged (PR #5, Nov 23). Implemented so far on `main`: `GET /api/health` (PR #7), `ROUTE_NOT_FOUND` for unknown routes (PR #13) and the URL safety rules in §6.4 (PR #11). Auth (§3, §5.2) is in review in PR #16. Feature PRs update this contract as decisions are made.
 **Author:** Gaelle · **Reviewer:** Majd
 **Covers:** PULSE-60 (routes and payloads), PULSE-61 (validation, errors, access rules), PULSE-62 (alignment with the schema and user journey)
 **Machine-readable version:** [`openapi.yaml`](openapi.yaml) (OpenAPI 3.0.3). Import it into Bruno with *Collection → Import → OpenAPI V3*.
-**Follows:** the [PRD v1.1](https://www.notion.so/41a4cd9e492d80429fe9fca7d4197128) (R1–R5, BR-01–BR-05, section 6 test), the backend conventions in PR #2 (`docs/backend/README.md`, section 5) and the database design in PR #1 (`docs/database/`).
+**Follows:** the [PRD v1.1](https://www.notion.so/41a4cd9e492d80429fe9fca7d4197128) (R1–R5, BR-01–BR-05, section 6 test), the backend conventions (`docs/backend/README.md`, section 5, merged in PR #2) and the database design (`docs/database/`, merged in PR #1).
 
-> PR #1 and PR #2 are still open, and the PRD is still a draft. This contract follows the **PRD** wherever the PRD and the current database design disagree.
+> PR #1 and PR #2 were merged on Nov 23, and PRD v1.1 is the accepted working guide (Nov 21). This contract follows the **PRD** wherever the PRD and the database design disagree.
 > Every disagreement is listed in [section 8](#8-conflicts-with-the-database-design-pr-1). Items marked **[Proposal]** need a team decision before implementation.
 
 ---
@@ -69,13 +69,14 @@ Every error uses the single shape from PR #2:
 
 ## 3. Authentication
 
-**[Proposal]** PR #2 open question 3 asks whether to use a JWT in an httpOnly cookie or a server session. This contract works with either, because the frontend only ever sees a cookie:
+**Decided (PULSE-87, Nov 25):** the session is a **stateless JWT** (HS256, valid 7 days) stored in an httpOnly cookie. This resolves Q1 (PR #2 open question 3). The frontend never sees the token, only the cookie:
 
 - On register or login, the server sets a cookie named `pulseops_session` with `HttpOnly`, `SameSite=Lax`, `Path=/api`, and `Secure` in production.
 - The frontend sends requests with `credentials: "include"`. It never reads or stores a token in JavaScript or `localStorage`.
-- Every route except `GET /api/health`, `POST /api/auth/register` and `POST /api/auth/login` requires the cookie. Without it the response is `401 UNAUTHENTICATED`, and the frontend redirects to the login page (PRD section 3, "Unauthorized action").
-
-The backend team picks JWT or session in the TDD. If it's JWT, `JWT_SECRET` is added to `.env.example` as PR #2 already plans.
+- Every route except `GET /api/health`, `POST /api/auth/register`, `POST /api/auth/login` and `POST /api/auth/logout` requires the cookie. Without a valid one the response is `401 UNAUTHENTICATED`, and the frontend redirects to the login page (PRD section 3, "Unauthorized action").
+- `POST /api/auth/logout` always answers `204` and clears the cookie, even without a session, so signing out twice is harmless.
+- If the account behind a valid token no longer exists, `GET /api/auth/me` answers `401 UNAUTHENTICATED` and clears the cookie.
+- The token is signed with `JWT_SECRET` (at least 32 random characters, in `backend/.env`; see `backend/.env.example`). Changing the secret signs everyone out. There is no server-side session table, so logout clears the cookie but can't revoke a copied token before it expires; acceptable for the MVP.
 
 ## 4. Ownership (BR-01)
 
@@ -229,7 +230,7 @@ Only `name` and `url` are required. The others use the database defaults. → `2
     "monitorName": "Payments API",
     "monitorCurrentStatus": "up",
     "status": "open",
-    "severity": "high",
+    "severity": "critical",
     "startedAt": "2026-11-20T09:05:00.000Z",
     "resolvedAt": null,
     "cause": "Timed out after 10000 ms",
@@ -243,6 +244,14 @@ Only `name` and `url` are required. The others use the database defaults. → `2
 
 - `status` is the **workflow** state, set by the user: `open` until the owner resolves it (BR-04).
 - `monitorCurrentStatus` is the **health** state, set by checks. The frontend enables the "Resolve" button only when it is `up`.
+- `severity` is `critical` or `major` (PULSE-112, Q2). It is set **once**, from the check that opened the incident, and never changes:
+
+  | First failing check `outcome` | Severity | Why |
+  |---|---|---|
+  | `timeout`, `connection_error`, `dns_error`, `blocked` | `critical` | No HTTP response at all: the endpoint is unreachable |
+  | `http_error` | `major` | The server answered, but with an unexpected status |
+
+  These are the values in the database `CHECK` constraint (`docs/database/schema.sql`), so no migration is needed. The rule is coded once in `backend/src/incidents/severity.ts` for the incident worker (PULSE-94).
 - In list responses, `notes` is left out to keep them small.
 
 `POST /api/incidents/{id}/notes` with `{ "body": "..." }` (1–2000 characters, trimmed) → `201` with `{ "note": IncidentNote }`.
@@ -326,12 +335,12 @@ This walks through PRD section 3 and the section 6 acceptance test.
 
 ## 8. Conflicts with the database design (PR #1)
 
-PR #1 (`feature/PULSE-25-database-design`) is Mirla's and is still open. This PR doesn't change it. The table below was written against `00eff8e`; the **Status** list underneath records what PR #1 revision 2 (`816db53`, `d82d4a8`) changed.
+PR #1 (`feature/PULSE-25-database-design`) is Mirla's and was merged on Nov 23. This contract doesn't change it. The table below was written against `00eff8e`; the **Status** list underneath records what PR #1 revision 2 (`816db53`, `d82d4a8`) changed.
 
 **Status after PR #1 rev 2 (checked Nov 22):**
 
 - **C1 resolved.** The worker never resolves. A successful check only sets `incidents.recovered_at`; `status`/`resolved_at` are set only by the resolve action, and the database rejects resolving without recovery evidence.
-- **C2 partly resolved.** `incidents.severity` exists, but the values differ: the database proposes `critical` / `major`, this contract proposes `low` / `medium` / `high`. One set must be chosen with the rule (Q2).
+- **C2 resolved (PULSE-112).** The contract now uses the database's `critical` / `major` and its rule (section 5.5). The earlier `low` / `medium` / `high` proposal is dropped.
 - **C3 resolved.** `incident_notes` added as suggested.
 - **C4 resolved.** `UNIQUE (user_id, url_normalized)`, using the same normalization as 6.3.
 - **C5 resolved.** Accounts are kept.
@@ -342,7 +351,7 @@ PR #1 (`feature/PULSE-25-database-design`) is Mirla's and is still open. This PR
 | # | PRD need | Current PR #1 schema | What the contract assumes | Suggested schema change |
 |---|---|---|---|---|
 | C1 | **BR-04 / R5:** only the user resolves an incident, after recovery | Worker step 4 sets `resolved_at` automatically on the first successful check | `status` stays `open` until `POST /incidents/{id}/resolve`; the worker never resolves | Remove worker step 4. Resolution sets `resolved_at` only through the API, after checking `monitors.current_status = 'up'` |
-| C2 | **R5:** incidents have a severity | No `severity` column | `severity` field on Incident, values **[Proposal]** `low` / `medium` / `high` | Add `incidents.severity` with a `CHECK`. The rule for choosing it is still open (Q2) |
+| C2 | **R5:** incidents have a severity | No `severity` column | `severity` field on Incident, values ~~**[Proposal]** `low` / `medium` / `high`~~ `critical` / `major` (PULSE-112) | Add `incidents.severity` with a `CHECK`. ~~The rule for choosing it is still open (Q2)~~ Done in PR #1 rev 2; rule in section 5.5 |
 | C3 | **R5:** the owner adds notes | No notes table | `IncidentNote { id, body, createdAt }` | New `incident_notes (id, incident_id FK ON DELETE CASCADE, body VARCHAR(2000), created_at)` with an index on `(incident_id, created_at)` |
 | C4 | **R2:** duplicate URLs rejected | Unique only on `(user_id, name)`; PR #1 open question 4 | `409 DUPLICATE_MONITOR_URL` after normalization (6.3) | Add `UNIQUE (user_id, url)` on the normalized URL |
 | C5 | **R1:** personal accounts | PR #1 open question 1 asks whether accounts are needed | Accounts are required | Close question 1: keep `users` and `user_id` |
@@ -371,7 +380,7 @@ Until PR #3 is merged, `main` tells new teammates to install 17 while the design
 | # | Question | Affects | Owner |
 |---|---|---|---|
 | Q1 | JWT in a cookie or a server session? (PR #2 Q3) | Section 3, `.env.example` | Majd, Mirla |
-| Q2 | Severity values and the rule for setting them (e.g. timeout/no response → `high`, wrong status code → `medium`)? | C2, Incident schema | Carlo, Gaelle, Mirla (PRD) |
+| Q2 | ~~Severity values and the rule for setting them?~~ **Resolved (PULSE-112):** `critical` when there is no HTTP response (`timeout`, `connection_error`, `dns_error`, `blocked`), `major` for an unexpected status (`http_error`). Set once from the first failing check. Uses the existing database values, so no migration | C2, Incident schema, section 5.5 | – |
 | Q3 | If a recovered but unresolved incident's monitor fails again, does it reuse the same incident? (This contract says yes) | C6, worker | Carlo, Majd (PRD) |
 | Q4 | ~~Store the elapsed attempt time separately from response latency?~~ **Resolved (Nov 22):** yes. `durationMs` (always present) is added to CheckResult; the database already stores `duration_ms` | Section 5.4 | – |
 | Q5 | Do we record a failure type (`timeout`, `dns`, `connection`, `http_status`) on each failed check? (Interview finding UN-2) | CheckResult, `check_results` | Gaelle, Mirla |
