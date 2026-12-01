@@ -223,7 +223,7 @@ npm run dev               # then open http://localhost:3001/api/health → {"sta
 | R4 | The dashboard reads `current_status` (`unknown` = "not yet checked"), the latest results and history |
 | R5, BR-03 | A failing applied check opens **one** incident (database partial unique index). Repeated failures don't create duplicates |
 | R5, BR-04 | **A successful check never closes an incident.** It only records `recovered_at`. `POST …/incidents/:id/resolve` is owner-only and returns `409` while there is no recovery evidence; the database enforces the same rule |
-| R5 | Notes: an owner-only create and list. Severity is shown as stored (the rule is a PROPOSAL in the database design) |
+| R5 | Notes: an owner-only create and list. Severity is shown as stored: `critical` / `major`, set by `incidents/severity.ts` (PULSE-112) |
 | BR-05 | Nothing deletes history in the MVP |
 
 Endpoint health (`monitors.current_status`) and incident state (`incidents.status`) are separate, and only the newest result updates them (database design, section 4).
@@ -251,8 +251,8 @@ The same policy runs **at create/edit** (returns `400` with a clear message, and
 
 | Family | Blocked ranges |
 |---|---|
-| IPv4 | `0.0.0.0/8`, `10.0.0.0/8`, `100.64.0.0/10` (CGNAT), `127.0.0.0/8`, `169.254.0.0/16` (link-local, incl. cloud metadata `169.254.169.254`), `172.16.0.0/12`, `192.0.0.0/24`, `192.0.2.0/24`, `192.168.0.0/16`, `198.18.0.0/15`, `198.51.100.0/24`, `203.0.113.0/24`, `224.0.0.0/4` (multicast), `240.0.0.0/4` (reserved, incl. `255.255.255.255`) |
-| IPv6 | `::/128`, `::1/128` (loopback), `fc00::/7` (unique-local), `fe80::/10` (link-local), `ff00::/8` (multicast), `2001:db8::/32` (documentation), `100::/64` (discard) |
+| IPv4 | `0.0.0.0/8`, `10.0.0.0/8`, `100.64.0.0/10` (CGNAT), `127.0.0.0/8`, `169.254.0.0/16` (link-local, incl. cloud metadata `169.254.169.254`), `172.16.0.0/12`, `192.0.0.0/24`, `192.0.2.0/24`, `192.88.99.0/24` (deprecated 6to4 relay), `192.168.0.0/16`, `198.18.0.0/15`, `198.51.100.0/24`, `203.0.113.0/24`, `224.0.0.0/4` (multicast), `240.0.0.0/4` (reserved, incl. `255.255.255.255`) |
+| IPv6 | `::/128`, `::1/128` (loopback), `fc00::/7` (unique-local), `fe80::/10` (link-local), `ff00::/8` (multicast), `2001:db8::/32` (documentation), `100::/64` (discard), `2001::/32` (Teredo, hides an obfuscated IPv4), `64:ff9b:1::/48` (local-use NAT64, RFC 8215) |
 | IPv6 that carries IPv4 | `::ffff:0:0/96` (IPv4-mapped), `64:ff9b::/96` (NAT64) and `2002::/16` (6to4): **extract the embedded IPv4 address and apply the IPv4 rules** |
 
 The implementation should use a maintained IP-parsing library (for example `ipaddr.js`) rather than string matching. The exact library is chosen in the implementation PR.
@@ -290,7 +290,7 @@ The implementation should use a maintained IP-parsing library (for example `ipad
 | Authentication method (session cookie vs JWT in an httpOnly cookie) | Open (TDD) |
 | Worker process model and concurrency (inside the API process, or separate) | Open (PULSE-24, Majd). The claim and completion procedure works either way |
 | Response-time semantics when there is no HTTP response | Open (PRD; Carlo with Majd and Mirla) |
-| Severity values and rule | Open (PRD; Carlo with Gaelle and Mirla) |
+| Severity values and rule | **Resolved (PULSE-112):** `critical` (no HTTP response) / `major` (unexpected status), set from the first failing check. See `docs/api/README.md` §5.5 |
 | URL equivalence (duplicate rules) | Proposal in the database design, section 3.3 (Gaelle with Mirla) |
 | Check interval default and history retention | Open (PRD; Carlo with Majd and Mirla) |
 | Allowed ports for monitored URLs (any port vs only 80/443) | Open, a new question from this plan |

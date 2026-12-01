@@ -1,0 +1,104 @@
+# PulseOps CI (PULSE-102): runs on every pull request to main and every push to main.
+# A red ✗ on a PR means one of these jobs failed: open "Details" next to it to see which step.
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+# A newer push to the same branch cancels the older, still-running check.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: "24.22.3"
+
+jobs:
+  backend:
+    name: Backend (typecheck, test, build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      # Placeholders only: these tests never connect to a database.
+      # prisma.config.ts needs DATABASE_URL to exist for `prisma generate`.
+      FRONTEND_ORIGIN: http://localhost:5173
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/pulseops_dev
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - run: npm run db:generate
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+  backend-db:
+    name: Backend database tests (PostgreSQL 18.7)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:18.7
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: pulseops_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci -d pulseops_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      FRONTEND_ORIGIN: http://localhost:5173
+      # The test guard requires a separate *_test database that is not DATABASE_URL.
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/pulseops_dev
+      TEST_DATABASE_URL: postgresql://ci:ci@localhost:5432/pulseops_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - run: npm run db:generate
+      - name: Apply migrations to the test database
+        run: npm run db:test:prepare
+      - name: Database tests
+        run: npm run test:db
+      - name: Schema rules (docs/database/verify.sql)
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f ../docs/database/verify.sql
+
+  frontend:
+    name: Frontend (lint, test, build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build

@@ -74,7 +74,7 @@ Never commit `.env`. It is already in `.gitignore`.
 
 ## Database and migrations
 
-- The first migration (`prisma/migrations/20261122000000_init`) is `docs/database/schema.sql` from PR #1, copied verbatim. It's hand-written because Prisma can't express the CHECK constraints, partial indexes and the `ON DELETE SET NULL (first_check_id)` foreign key.
+- The first migration (`prisma/migrations/20261122000000_init`) is `docs/database/schema.sql` from PR #1, copied verbatim. The only difference since then is one comment on `incidents.severity` in `schema.sql` (updated in PULSE-112; the column and its CHECK constraint are unchanged). Merged migrations are never edited, so the migration keeps the old comment. It's hand-written because Prisma can't express the CHECK constraints, partial indexes and the `ON DELETE SET NULL (first_check_id)` foreign key.
 - `prisma/schema.prisma` describes the same tables for Prisma Client. On a freshly migrated database,
   `npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --script` prints `This is an empty migration.` (no drift).
 - Prisma and `@prisma/client` are pinned to **7.10.1**. Upgrades get their own PR.
@@ -95,4 +95,4 @@ Never commit `.env`. It is already in `.gitignore`.
 
 **Known limitation (MVP):** the session is stateless, so logout only clears the cookie. A token that was copied before logout stays valid until it expires (7 days), and changing `JWT_SECRET` is the only way to revoke every session at once. A later option is a per-user `token_version` column checked by `requireAuth`, bumped on logout or password change.
 
-Unknown routes return `404 {"error":{"code":"NOT_FOUND",...}}`, and malformed JSON returns `400 INVALID_JSON`.
+Unknown routes return `404 {"error":{"code":"ROUTE_NOT_FOUND",...}}` (`NOT_FOUND` is kept for a missing or not-owned resource), and malformed JSON returns `400 INVALID_JSON`.
