@@ -1,0 +1,84 @@
+# PulseOps on Render (PULSE-98). A Render "Blueprint": in the Render dashboard choose
+# New → Blueprint, pick this repository, and Render creates everything below.
+# Step-by-step guide, costs and what to fill in by hand: docs/deployment.md
+#
+# Layout (one public address for the browser, so the login cookie works):
+#   pulseops-web  (static site)  serves the React build and forwards /api/* to pulseops-api
+#   pulseops-api  (web service)  Express API; applies database migrations on start
+#   pulseops-db   (PostgreSQL)   the database
+#   pulseops-worker              scheduled checks; added once PULSE-92 adds the worker (see the bottom)
+
+databases:
+  - name: pulseops-db
+    plan: free
+    databaseName: pulseops
+    # The team baseline is 18.7. If Render doesn't offer 18 yet, use 17: the schema works on 15+.
+    postgresMajorVersion: "18"
+    ipAllowList: [] # only Render services can connect
+
+services:
+  - type: web
+    name: pulseops-api
+    runtime: node
+    plan: free
+    rootDir: backend
+    # --include=dev: prisma and typescript are dev dependencies but are needed to build and migrate.
+    buildCommand: npm ci --include=dev && npm run db:generate && npm run build
+    startCommand: npm run start:prod
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "24.22.3"
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: pulseops-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true # Render creates a long random secret; nobody needs to type one
+      - key: FRONTEND_ORIGIN
+        sync: false # set by hand to the pulseops-web URL, e.g. https://pulseops-web.onrender.com
+
+  - type: web
+    name: pulseops-web
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist
+    envVars:
+      - key: NODE_VERSION
+        value: "24.22.3"
+      # VITE_API_BASE_URL is left unset, so the app calls "/api" on its own address (rewrite below).
+    routes:
+      # Same-origin API: the browser talks only to pulseops-web, which forwards /api/* to the API.
+      # If Render gives the API a different address than pulseops-api.onrender.com, change it here.
+      - type: rewrite
+        source: /api/*
+        destination: https://pulseops-api.onrender.com/api/*
+      # React Router: every other path serves the app.
+      - type: rewrite
+        source: /*
+        destination: /index.html
+
+  # ---------------------------------------------------------------------------
+  # Monitoring worker: enable when PULSE-92 adds it (backend/src/worker/ and a
+  # "start:worker" script). Render background workers have no free plan; "starter"
+  # is the cheapest paid plan. Uncomment, push, then re-sync the Blueprint.
+  # ---------------------------------------------------------------------------
+  # - type: worker
+  #   name: pulseops-worker
+  #   runtime: node
+  #   plan: starter
+  #   rootDir: backend
+  #   buildCommand: npm ci --include=dev && npm run db:generate && npm run build
+  #   startCommand: npm run start:worker
+  #   envVars:
+  #     - key: NODE_VERSION
+  #       value: "24.22.3"
+  #     - key: NODE_ENV
+  #       value: production
+  #     - key: DATABASE_URL
+  #       fromDatabase:
+  #         name: pulseops-db
+  #         property: connectionString
