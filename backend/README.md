@@ -79,6 +79,13 @@ Never commit `.env`. It is already in `.gitignore`.
 | POST | `/api/auth/login` | `200 {"user":{...}}` and sets the session cookie. `401 INVALID_CREDENTIALS` |
 | POST | `/api/auth/logout` | `204`, clears the session cookie |
 | GET | `/api/auth/me` | `200 {"user":{...}}`, or `401 UNAUTHENTICATED` without a valid session |
+| GET | `/api/monitors` | `200 {"monitors":[...]}`: the signed-in user's monitors, ordered by name |
+| POST | `/api/monitors` | `201 {"monitor":{...}}`. `400 VALIDATION_ERROR` / `UNSAFE_URL`, `409 DUPLICATE_MONITOR_URL` / `DUPLICATE_MONITOR_NAME` |
+| GET | `/api/monitors/{id}` | `200 {"monitor":{...}}`, or `404 NOT_FOUND` (missing, malformed ID, or another user's) |
+| PATCH | `/api/monitors/{id}` | `200 {"monitor":{...}}`: any subset of the create fields plus `isActive`. Same `400`/`404`/`409` rules |
+| DELETE | `/api/monitors/{id}` | `204`. Its checks, incidents and notes are deleted too |
+
+**Monitors (PULSE-89):** every monitor route needs a session and only sees the signed-in user's monitors (BR-01). The URL is saved as typed. A normalized copy (`url_normalized`, docs/api/README.md §6.3) is unique per user in the database, so two equivalent URLs can't both be saved, even by concurrent requests. Each create, and each edit that changes the URL, runs the URL safety check (`src/monitoring/urlPolicy.ts`, PULSE-90) first.
 
 **Sessions (PULSE-87):** a signed JWT (HS256, 7 days) in the `pulseops_session` cookie: `HttpOnly`, `SameSite=Lax`, `Path=/api`, and `Secure` in production. The frontend never reads it; it only sends requests with `credentials: "include"`. Protected routes use `requireAuth`, which puts the user's ID in `res.locals.userId`.
 `JWT_SECRET` must be a real random value: the `.env.example` placeholder is rejected at startup.
