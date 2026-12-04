@@ -41,7 +41,7 @@ After connecting, the tests also check that the server really is serving that `_
 | `npm run build` / `npm start` | Compile `src/` to `dist/` / run `dist/server.js` |
 | `npm run typecheck` | Type errors in `src/`, `scripts/` and `tests/` |
 | `npm test` | All tests (database tests are skipped when `TEST_DATABASE_URL` is not set) |
-| `npm run test:db` | Database tests: connectivity and the auth user store (needs `TEST_DATABASE_URL`) |
+| `npm run test:db` | Database tests: connectivity, the auth user store and incidents (needs `TEST_DATABASE_URL`) |
 | `npm run db:generate` | Generate Prisma Client into `src/generated/` (not committed) |
 | `npm run db:deploy` | Apply committed migrations to `DATABASE_URL` |
 | `npm run db:migrate` | Create a new migration in development (read the generated SQL before committing) |
@@ -79,6 +79,12 @@ Never commit `.env`. It is already in `.gitignore`.
 | POST | `/api/auth/login` | `200 {"user":{...}}` and sets the session cookie. `401 INVALID_CREDENTIALS` |
 | POST | `/api/auth/logout` | `204`, clears the session cookie |
 | GET | `/api/auth/me` | `200 {"user":{...}}`, or `401 UNAUTHENTICATED` without a valid session |
+| GET | `/api/incidents` | `200 {"incidents":[...],"nextBefore":...}`, newest first. Filters: `status`, `monitorId`, `limit`, `before` |
+| GET | `/api/incidents/{id}` | `200 {"incident":{...,"notes":[...]}}`, notes oldest first |
+| POST | `/api/incidents/{id}/notes` | `201 {"note":{...}}`. `400 VALIDATION_ERROR` for an empty or over-2000-character note |
+| POST | `/api/incidents/{id}/resolve` | `200 {"incident":{...}}`. `409 MONITOR_STILL_DOWN`, `409 INCIDENT_ALREADY_RESOLVED` |
+
+Every incident route needs a session. Another user's incident (or monitor, in `?monitorId=`) and a malformed ID all return `404 NOT_FOUND` (BR-01, contract §6.5).
 
 **Sessions (PULSE-87):** a signed JWT (HS256, 7 days) in the `pulseops_session` cookie: `HttpOnly`, `SameSite=Lax`, `Path=/api`, and `Secure` in production. The frontend never reads it; it only sends requests with `credentials: "include"`. Protected routes use `requireAuth`, which puts the user's ID in `res.locals.userId`.
 `JWT_SECRET` must be a real random value: the `.env.example` placeholder is rejected at startup.
@@ -86,3 +92,10 @@ Never commit `.env`. It is already in `.gitignore`.
 **Known limitation (MVP):** the session is stateless, so logout only clears the cookie. A token that was copied before logout stays valid until it expires (7 days), and changing `JWT_SECRET` is the only way to revoke every session at once. A later option is a per-user `token_version` column checked by `requireAuth`, bumped on logout or password change.
 
 Unknown routes return `404 {"error":{"code":"ROUTE_NOT_FOUND",...}}` (`NOT_FOUND` is kept for a missing or not-owned resource), and malformed JSON returns `400 INVALID_JSON`.
+
+**Incidents (PULSE-94):** checks open incidents and record recovery; only the owner resolves them (BR-04).
+The check worker and the manual check (PULSE-92) call `applyCheckToIncidents(tx, check)` from `src/incidents/incidentLifecycle.ts` right after saving each check, in the same transaction:
+
+- A failed check opens an incident if none is open (severity from `severityForOutcome()`), or continues the open one. The partial unique index keeps it to one open incident per monitor, even when checks race.
+- A successful check sets `recovered_at` on the open incident. It never resolves it.
+- `POST /incidents/{id}/resolve` succeeds only when the monitor is `up` **and** a successful check has been recorded since the failure (`recovered_at`). This is what the database's `incidents_resolve_needs_recovery` constraint requires. Until the worker runs, no incident can be resolved.

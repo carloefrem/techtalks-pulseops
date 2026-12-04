@@ -3,6 +3,7 @@ import { createApp } from "./app.js";
 import { loadEnv } from "./config/env.js";
 import { createPrisma } from "./db/prisma.js";
 import { PrismaUserRepository } from "./modules/auth/prismaUserRepository.js";
+import { PrismaIncidentRepository } from "./modules/incidents/prismaIncidentRepository.js";
 
 let env;
 try {
@@ -20,6 +21,7 @@ const app = createApp({
     users: new PrismaUserRepository(prisma),
     session: { jwtSecret: env.JWT_SECRET, secureCookies: env.NODE_ENV === "production" },
   },
+  incidents: { incidents: new PrismaIncidentRepository(prisma) },
 });
 
 const server = app.listen(env.PORT, () => {
