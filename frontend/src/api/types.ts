@@ -108,16 +108,19 @@ export interface RunCheckResponse {
 export type IncidentStatus = 'open' | 'resolved'
 
 /**
- * docs/api/openapi.yaml IncidentSummary.
- * `severity` is kept as a string because its values are still being aligned (PULSE-112).
+ * Set once from the first failing check (PULSE-112): `critical` = no HTTP response,
+ * `major` = unexpected HTTP status.
  */
+export type IncidentSeverity = 'critical' | 'major'
+
+/** docs/api/openapi.yaml IncidentSummary. */
 export interface IncidentSummary {
   id: string
   monitorId: string
   monitorName: string
   monitorCurrentStatus: MonitorStatus
   status: IncidentStatus
-  severity: string
+  severity: IncidentSeverity
   startedAt: string
   resolvedAt: string | null
   cause: string | null

@@ -33,6 +33,11 @@ function oldestFirst(incident: Incident): Incident {
  */
 export function IncidentDetailPage() {
   const { id = '' } = useParams()
+  // key={id}: moving to another incident clears the data, the note draft and any errors.
+  return <IncidentDetail key={id} id={id} />
+}
+
+function IncidentDetail({ id }: { id: string }) {
   const noteFieldId = useId()
   const [data, setData] = useState<LoadState>({ state: 'loading' })
   const [reloadKey, setReloadKey] = useState(0)

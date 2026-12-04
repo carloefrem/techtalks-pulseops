@@ -170,6 +170,57 @@ describe('MonitorDetailPage (PULSE-93)', () => {
   })
 })
 
+describe('MonitorDetailPage review fixes (PR #23)', () => {
+  it('does not show the previous monitor while the next one loads', async () => {
+    fakeApi({
+      ...monitorRoutes(),
+      'GET /monitors/8': () => new Promise<Response>(() => {}),
+      'GET /monitors/8/checks?limit=50': () => new Promise<Response>(() => {}),
+    })
+    const { user } = renderApp('/monitors/7', ['/monitors/8'])
+    await screen.findByRole('heading', { level: 1, name: 'Payments API' })
+
+    await user.click(screen.getByRole('button', { name: 'go /monitors/8' }))
+
+    expect(screen.getByText('Loading monitor…')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { level: 1, name: 'Payments API' })).not.toBeInTheDocument()
+  })
+
+  it('drops an older page that arrives after "Run check now" reloaded the history', async () => {
+    const older = makeCheck({ id: '50', checkedAt: '2026-11-29T09:00:00.000Z', responseTimeMs: 300 })
+    const newCheck = makeCheck({ id: '103', checkedAt: '2026-11-30T09:12:00.000Z', responseTimeMs: 95, durationMs: 99 })
+    let releaseOlder: (r: Response) => void = () => {}
+    let checksCalls = 0
+    fakeApi({
+      ...me,
+      'GET /monitors/7': jsonResponse(200, { monitor: makeMonitor() }),
+      'GET /monitors/7/checks?limit=50': () => {
+        checksCalls += 1
+        return checksCalls === 1
+          ? jsonResponse(200, { checks: [upCheck], nextBefore: '2026-11-30T09:10:00.000Z' })
+          : jsonResponse(200, { checks: [newCheck, upCheck], nextBefore: null })
+      },
+      'GET /monitors/7/checks?limit=50&before=2026-11-30T09%3A10%3A00.000Z': () =>
+        new Promise<Response>((resolve) => {
+          releaseOlder = resolve
+        }),
+      'POST /monitors/7/checks': jsonResponse(201, { check: newCheck, monitor: makeMonitor({ latestCheck: newCheck }) }),
+    })
+    const { user } = renderApp('/monitors/7')
+
+    await user.click(await screen.findByRole('button', { name: 'Load older checks' }))
+    await user.click(screen.getByRole('button', { name: 'Run check now' }))
+    await screen.findByText('Check finished: up, 95 ms.')
+    await screen.findByText('95 ms', { selector: 'td' })
+
+    releaseOlder(jsonResponse(200, { checks: [older], nextBefore: null }))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    expect(screen.getAllByTestId('check-row')).toHaveLength(2)
+    expect(screen.queryByText('300 ms')).not.toBeInTheDocument()
+  })
+})
+
 describe('toChartPoints (PULSE-93)', () => {
   it('orders points oldest first and keeps a missing response as null (a gap), never 0', () => {
     const points = toChartPoints([upCheck, timeoutCheck, serverErrorCheck])

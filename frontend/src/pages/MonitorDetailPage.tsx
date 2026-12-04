@@ -1,5 +1,5 @@
 import { AlertTriangle, ArrowLeft, Play } from 'lucide-react'
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ApiError } from '../api/client'
 import { getMonitor, listChecks, runCheck } from '../api/monitors'
@@ -30,6 +30,11 @@ type LoadState =
  */
 export function MonitorDetailPage() {
   const { id = '' } = useParams()
+  // key={id}: moving to another monitor starts from a clean state instead of showing the previous one.
+  return <MonitorDetail key={id} id={id} />
+}
+
+function MonitorDetail({ id }: { id: string }) {
   const [data, setData] = useState<LoadState>({ state: 'loading' })
   const [reloadKey, setReloadKey] = useState(0)
   const [loadingMore, setLoadingMore] = useState(false)
@@ -37,7 +42,14 @@ export function MonitorDetailPage() {
   const [checking, setChecking] = useState(false)
   const [checkMessage, setCheckMessage] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null)
 
-  const reload = useCallback(() => setReloadKey((key) => key + 1), [])
+  // Bumped on every (re)load, so a "Load older" response that arrives after a reload is dropped
+  // instead of being appended to the fresh first page.
+  const generation = useRef(0)
+
+  const reload = useCallback(() => {
+    generation.current += 1
+    setReloadKey((key) => key + 1)
+  }, [])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -57,17 +69,19 @@ export function MonitorDetailPage() {
 
   async function handleLoadMore() {
     if (data.state !== 'ready' || !data.nextBefore) return
+    const startedIn = generation.current
     setLoadingMore(true)
     setMoreError(null)
     try {
       const page = await listChecks(id, { limit: CHECKS_PAGE_SIZE, before: data.nextBefore })
+      if (generation.current !== startedIn) return
       setData((current) =>
         current.state === 'ready'
           ? { ...current, checks: [...current.checks, ...page.checks], nextBefore: page.nextBefore }
           : current,
       )
     } catch (error) {
-      setMoreError(apiErrorMessage(error))
+      if (generation.current === startedIn) setMoreError(apiErrorMessage(error))
     } finally {
       setLoadingMore(false)
     }

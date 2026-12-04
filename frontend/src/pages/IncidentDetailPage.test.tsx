@@ -135,4 +135,21 @@ describe('IncidentDetailPage (PULSE-95)', () => {
     renderApp('/incidents/12')
     expect(await screen.findByRole('heading', { level: 1, name: 'Incident not found' })).toBeInTheDocument()
   })
+
+  it('clears the previous incident and the note draft when moving to another incident', async () => {
+    fakeApi({
+      ...me,
+      'GET /incidents/12': jsonResponse(200, { incident: makeIncident() }),
+      'GET /incidents/13': jsonResponse(200, { incident: makeIncident({ id: '13', monitorName: 'Marketing site', severity: 'major' }) }),
+    })
+    const { user } = renderApp('/incidents/12', ['/incidents/13'])
+    await user.type(await screen.findByLabelText('Add note'), 'draft for 12')
+
+    await user.click(screen.getByRole('button', { name: 'go /incidents/13' }))
+
+    expect(screen.queryByRole('heading', { level: 1, name: 'Incident: Payments API' })).not.toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Incident: Marketing site' })).toBeInTheDocument()
+    expect(screen.getByText('Major')).toBeInTheDocument()
+    expect(screen.getByLabelText('Add note')).toHaveValue('')
+  })
 })
