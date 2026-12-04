@@ -217,8 +217,8 @@ Only `name` and `url` are required. The others use the database defaults. → `2
 
 `GET /api/incidents?status=open&monitorId=42&limit=50&before=...`
 
-- `status`: `open` | `resolved` | omitted for both. `monitorId`: optional filter. Same `limit`/`before` paging as checks.
-- → `200` with `{ "incidents": [Incident, ...], "nextBefore": ... }`, newest `startedAt` first.
+- `status`: `open` | `resolved` | omitted for both. `monitorId`: optional filter; a malformed ID or a monitor that isn't yours returns `404 NOT_FOUND` (§6.5, BR-01). Same `limit`/`before` paging as checks.
+- → `200` with `{ "incidents": [Incident, ...], "nextBefore": ... }`, newest `startedAt` first. `nextBefore` is `null` on the last page.
 
 `GET /api/incidents/{id}` → `200`:
 
@@ -258,8 +258,10 @@ Only `name` and `url` are required. The others use the database defaults. → `2
 
 `POST /api/incidents/{id}/resolve` (no body) →
 - `200` with the updated Incident (`status: "resolved"`, `resolvedAt` set to now)
-- `409 MONITOR_STILL_DOWN` if the monitor isn't `up` yet
+- `409 MONITOR_STILL_DOWN` if the monitor isn't `up` yet, or no successful check has been recorded since the failure (`incidents.recovered_at`, which the database requires for resolving; PR #1 rev 2)
 - `409 INCIDENT_ALREADY_RESOLVED` if it was already resolved
+
+Checks never resolve incidents. A successful check only records recovery evidence; a failure while an incident is open continues it (C1, C6). Implemented in PULSE-94: `backend/src/incidents/incidentLifecycle.ts`, called by the check worker (PULSE-92) in the same transaction as the check.
 
 ## 6. Validation rules
 
