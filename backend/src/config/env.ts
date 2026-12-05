@@ -19,6 +19,8 @@ const EnvSchema = z.object({
     .refine((value) => !value.trim().toLowerCase().startsWith("replace-with"), {
       message: "still has the .env.example placeholder; generate a real secret (see backend/README.md)",
     }),
+  // Reverse proxies in front of the API (0 locally; usually 1 on a hosting platform). Rate limits use the client IP.
+  TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(0),
 });
 
 export type Env = z.infer<typeof EnvSchema>;
