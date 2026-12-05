@@ -39,6 +39,11 @@ services:
         generateValue: true # Render creates a long random secret; nobody needs to type one
       - key: FRONTEND_ORIGIN
         sync: false # set by hand to the pulseops-web URL, e.g. https://pulseops-web.onrender.com
+      # Proxies in front of the API (PULSE-111): pulseops-web's /api rewrite, then Render's load
+      # balancer. Rate limits use the client IP, so this must match the real number of hops.
+      # Confirm on the first deploy (docs/deployment.md, "Check it works").
+      - key: TRUST_PROXY
+        value: "2"
 
   - type: web
     name: pulseops-web
