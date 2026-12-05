@@ -381,6 +381,7 @@ GitHub is the source of truth for code, reviews, and versioned technical configu
 | [Backend structure and configuration plan](docs/backend/README.md) | PULSE-67 | Merged (#2) |
 | [REST API contract](docs/api/README.md) and [OpenAPI spec](docs/api/openapi.yaml) | PULSE-26 | Merged (#5); updated by feature PRs as decisions are made |
 | [Frontend structure and setup plan](docs/frontend/README.md) | PULSE-64 | Merged (#6) |
+| [Deployment on Render](docs/deployment.md) and [`render.yaml`](render.yaml) | PULSE-98 | In review; hosting accounts not created yet |
 | [Repository workflow](docs/workflow.md) | PULSE-22 | This PR (#4) |
 | [PRD and MVP scope](https://www.notion.so/41a4cd9e492d80429fe9fca7d4197128) | PULSE-19 | Notion, v1.1, accepted as the working guide (Nov 21) |
 | [System architecture (TDD)](https://www.notion.so/41b4cd9e492d8039a742d90d649d93b9) | PULSE-24 | Notion, architecture sections written; review pending (PULSE-55) |
