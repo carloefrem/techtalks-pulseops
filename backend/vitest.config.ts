@@ -8,5 +8,7 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["tests/**/*.test.ts"],
+    // The test-database guard runs before every test run, not only in files that remember to call it.
+    globalSetup: ["tests/setup/globalSetup.ts"],
   },
 });
