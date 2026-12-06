@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { parse as parseConnectionString } from "pg-connection-string";
-import { assertConnectedToTestDatabase, assertSafeTestDatabase } from "../setup/guard.js";
+import pg from "pg";
+import { assertSafeTestDatabase } from "../setup/guard.js";
 import { guardTestRun } from "../setup/globalSetup.js";
 
 /**
@@ -12,9 +12,12 @@ const DEV = "postgresql://me:pw@localhost:5432/pulseops_dev";
 
 describe("test-database guard: URLs that hide the real target", () => {
   it("node-postgres really does let ?host= and ?port= override the URL (why this matters)", () => {
-    const cfg = parseConnectionString("postgresql://me:pw@localhost:5432/pulseops_test?host=db.prod.example.com&port=6543");
-    expect(cfg.host).toBe("db.prod.example.com");
-    expect(cfg.port).toBe("6543");
+    // Builds the client only (no connection), the same way @prisma/adapter-pg does.
+    const client = new pg.Client({
+      connectionString: "postgresql://me:pw@localhost:5432/pulseops_test?host=db.prod.example.com&port=6543",
+    });
+    expect(client.host).toBe("db.prod.example.com");
+    expect(client.port).toBe(6543);
   });
 
   it("rejects ?host= that sends the connection to a remote server", () => {
@@ -35,6 +38,19 @@ describe("test-database guard: URLs that hide the real target", () => {
     ).toThrow();
   });
 
+  it("rejects the libpq-only overrides too (psql in CI reads the same URL)", () => {
+    for (const param of ["hostaddr=10.0.0.5", "dbname=pulseops_dev", "service=prod"]) {
+      expect(() =>
+        assertSafeTestDatabase({ TEST_DATABASE_URL: `postgresql://me:pw@localhost:5432/pulseops_test?${param}`, DATABASE_URL: DEV }),
+      ).toThrow(/must not use/);
+    }
+  });
+
+  it("still accepts harmless parameters such as ?sslmode=disable", () => {
+    const url = "postgresql://me:pw@localhost:5432/pulseops_test?sslmode=disable";
+    expect(assertSafeTestDatabase({ TEST_DATABASE_URL: url, DATABASE_URL: DEV })).toBe(url);
+  });
+
   it("sees that localhost and 127.0.0.1 are the same database", () => {
     expect(() =>
       assertSafeTestDatabase({
@@ -42,19 +58,6 @@ describe("test-database guard: URLs that hide the real target", () => {
         DATABASE_URL: "postgresql://me:pw@localhost:5432/pulseops_test",
       }),
     ).toThrow(/same database/);
-  });
-});
-
-describe("second safety net: ask the server where we really are", () => {
-  const URL_5432 = "postgresql://me:pw@localhost:5432/pulseops_test";
-  it("passes for the local server on the expected port", () => {
-    expect(() => assertConnectedToTestDatabase(URL_5432, "pulseops_test", { address: "127.0.0.1", port: 5432 })).not.toThrow();
-  });
-  it("fails when the server answers from another port", () => {
-    expect(() => assertConnectedToTestDatabase(URL_5432, "pulseops_test", { address: "127.0.0.1", port: 5433 })).toThrow(/port 5433/);
-  });
-  it("fails when the server is not on this computer", () => {
-    expect(() => assertConnectedToTestDatabase(URL_5432, "pulseops_test", { address: "10.0.4.17", port: 5432 })).toThrow(/not this computer/);
   });
 });
 

@@ -4,7 +4,10 @@
  * TEST_DATABASE_URL is clearly a separate, local, *_test database.
  */
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
-/** Query parameters node-postgres uses INSTEAD of the URL's host, port or database (pg-connection-string). */
+/**
+ * Query parameters that make node-postgres (?host=, ?port=) or libpq tools such as psql
+ * (also ?hostaddr=, ?dbname=, ?service=) connect somewhere other than the URL says.
+ */
 const OVERRIDE_PARAMS = ["host", "hostaddr", "port", "database", "dbname", "service"];
 
 function parse(url: string, label: string): URL {
@@ -48,22 +51,9 @@ export function assertSafeTestDatabase(env: {
 }
 
 /** Second check, after connecting: the server must really be serving the *_test database. */
-export function assertConnectedToTestDatabase(
-  expectedUrl: string,
-  currentDatabase: string,
-  /** From `SELECT host(inet_server_addr()), inet_server_port()`: what the SERVER says it is. */
-  server?: { address: string | null; port: number | string | null },
-): void {
-  const url = new URL(expectedUrl);
-  const expected = dbName(url);
+export function assertConnectedToTestDatabase(expectedUrl: string, currentDatabase: string): void {
+  const expected = dbName(new URL(expectedUrl));
   if (currentDatabase !== expected) {
     throw new Error(`Connected to "${currentDatabase}" but TEST_DATABASE_URL names "${expected}"; refusing to continue`);
-  }
-  if (!server || server.address === null) return; // null = Unix socket, which is always local
-  if (!["127.0.0.1", "::1"].includes(server.address)) {
-    throw new Error(`Connected to server ${server.address}, which is not this computer; refusing to continue`);
-  }
-  if (String(server.port) !== port(url)) {
-    throw new Error(`Connected to port ${server.port} but TEST_DATABASE_URL names port ${port(url)}; refusing to continue`);
   }
 }

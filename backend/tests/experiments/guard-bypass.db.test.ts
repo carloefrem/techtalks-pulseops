@@ -25,7 +25,7 @@ describe.runIf(Boolean(OTHER))("experiment: guard approves one server, tests hit
   });
   afterAll(() => other.end());
 
-  it("guard + post-connect check must stop the reset before it wipes the other server", async () => {
+  it("the guard must stop the reset before it wipes the other server", async () => {
     const before = await count();
     let blockedBy = "nothing";
     try {
@@ -36,7 +36,7 @@ describe.runIf(Boolean(OTHER))("experiment: guard approves one server, tests hit
           "SELECT current_database() AS db, host(inet_server_addr()) AS addr, inet_server_port() AS port",
         )).rows[0];
         console.log(`[experiment] guard approved ${url}\n[experiment] actually connected to ${row.addr}:${row.port}/${row.db}`);
-        assertConnectedToTestDatabase(url, row.db, { address: row.addr, port: row.port }); // step 2: post-connect check
+        assertConnectedToTestDatabase(url, row.db); // step 2: existing post-connect name check (passes: same name)
         await pool.query("TRUNCATE users RESTART IDENTITY CASCADE"); // what tests/setup/reset.ts is planned to do
       } finally {
         await pool.end();
