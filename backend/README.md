@@ -9,7 +9,7 @@ If PowerShell blocks npm scripts, use `npm.cmd` instead of `npm`.
 1. In pgAdmin, create two databases on your PostgreSQL 18.7: `pulseops_dev` and `pulseops_test`.
 2. From `backend/`:
    ```powershell
-   Copy-Item .env.example .env   # then put YOUR user/password in DATABASE_URL and TEST_DATABASE_URL
+   Copy-Item .env.example .env   # then put YOUR user/password in DATABASE_URL and TEST_DATABASE_URL, and set JWT_SECRET (see below)
    npm ci
    npm run db:generate           # required: generates Prisma Client (npm ci does not)
    npm run db:deploy             # creates the tables in pulseops_dev
@@ -41,7 +41,7 @@ After connecting, the tests also check that the server really is serving that `_
 | `npm run build` / `npm start` | Compile `src/` to `dist/` / run `dist/server.js` |
 | `npm run typecheck` | Type errors in `src/`, `scripts/` and `tests/` |
 | `npm test` | All tests (database tests are skipped when `TEST_DATABASE_URL` is not set) |
-| `npm run test:db` | Database connectivity tests (needs `TEST_DATABASE_URL`) |
+| `npm run test:db` | Database tests: connectivity and the auth user store (needs `TEST_DATABASE_URL`) |
 | `npm run db:generate` | Generate Prisma Client into `src/generated/` (not committed) |
 | `npm run db:deploy` | Apply committed migrations to `DATABASE_URL` |
 | `npm run db:migrate` | Create a new migration in development (read the generated SQL before committing) |
@@ -58,8 +58,19 @@ After connecting, the tests also check that the server really is serving that `_
 | `FRONTEND_ORIGIN` | yes | the only origin allowed by CORS |
 | `DATABASE_URL` | yes | your `pulseops_dev` database |
 | `TEST_DATABASE_URL` | tests only | your `pulseops_test` database |
+| `TRUST_PROXY` | no | default `0`. Number of reverse proxies in front of the API; set `1` when deployed behind a host's proxy so rate limits see real client IPs |
+| `JWT_SECRET` | yes | signs login sessions; at least 32 random characters. Generate one with `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"` |
 
 Never commit `.env`. It is already in `.gitignore`.
+
+## Security (PULSE-111)
+
+- **Headers:** `helmet` with a strict CSP (`default-src 'none'`), since the API serves only JSON. No `X-Powered-By`.
+- **CORS:** only `FRONTEND_ORIGIN` gets `Access-Control-*` headers (with credentials). Any other origin gets none.
+- **Body size:** JSON bodies over 100 kb get `413 PAYLOAD_TOO_LARGE`.
+- **Rate limits:** `POST /api/auth/login` and `/register` share 10 requests per 15 minutes per client IP, then `429 RATE_LIMITED` with `Retry-After`. `manualCheckRateLimiter()` (6 per minute per signed-in user) is ready for `POST /api/monitors/:id/checks` (PULSE-92): mount it after `requireAuth`, which provides the `res.locals.userId` it keys on.
+- **Behind a proxy:** set `TRUST_PROXY=1` when deployed, or every client shares the proxy's IP and one budget. With `TRUST_PROXY=0` (local), a spoofed `X-Forwarded-For` is ignored.
+- **Known limitations (MVP):** the counters live in memory, so they reset when the server restarts and aren't shared if several API instances run (a Redis store would fix both). Successful logins count toward the limit too, which is fine at 10 per 15 minutes.
 
 ## Database and migrations
 
@@ -74,5 +85,14 @@ Never commit `.env`. It is already in `.gitignore`.
 | Method | Path | Response |
 |---|---|---|
 | GET | `/api/health` | `200 {"status":"ok"}`. Does not touch the database |
+| POST | `/api/auth/register` | `201 {"user":{...}}` and sets the session cookie. `409 EMAIL_TAKEN`, `400 VALIDATION_ERROR` |
+| POST | `/api/auth/login` | `200 {"user":{...}}` and sets the session cookie. `401 INVALID_CREDENTIALS` |
+| POST | `/api/auth/logout` | `204`, clears the session cookie |
+| GET | `/api/auth/me` | `200 {"user":{...}}`, or `401 UNAUTHENTICATED` without a valid session |
+
+**Sessions (PULSE-87):** a signed JWT (HS256, 7 days) in the `pulseops_session` cookie: `HttpOnly`, `SameSite=Lax`, `Path=/api`, and `Secure` in production. The frontend never reads it; it only sends requests with `credentials: "include"`. Protected routes use `requireAuth`, which puts the user's ID in `res.locals.userId`.
+`JWT_SECRET` must be a real random value: the `.env.example` placeholder is rejected at startup.
+
+**Known limitation (MVP):** the session is stateless, so logout only clears the cookie. A token that was copied before logout stays valid until it expires (7 days), and changing `JWT_SECRET` is the only way to revoke every session at once. A later option is a per-user `token_version` column checked by `requireAuth`, bumped on logout or password change.
 
 Unknown routes return `404 {"error":{"code":"ROUTE_NOT_FOUND",...}}` (`NOT_FOUND` is kept for a missing or not-owned resource), and malformed JSON returns `400 INVALID_JSON`.

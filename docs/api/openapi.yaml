@@ -72,6 +72,8 @@ paths:
                 $ref: "#/components/schemas/UserResponse"
         "400":
           $ref: "#/components/responses/ValidationError"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
         "409":
           description: Email already registered (EMAIL_TAKEN)
           content:
@@ -113,6 +115,8 @@ paths:
                 $ref: "#/components/schemas/UserResponse"
         "400":
           $ref: "#/components/responses/ValidationError"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
         "401":
           description: Wrong email or password (INVALID_CREDENTIALS). Same message for both.
           content:
@@ -133,12 +137,12 @@ paths:
     post:
       tags: [Auth]
       summary: Sign out
+      description: Always succeeds, even without a session, so signing out twice is harmless (README section 3).
       operationId: logout
+      security: []
       responses:
         "204":
           description: Signed out. Clears the cookie.
-        "401":
-          $ref: "#/components/responses/Unauthenticated"
 
   /auth/me:
     get:
@@ -204,6 +208,8 @@ paths:
                 $ref: "#/components/schemas/MonitorResponse"
         "400":
           $ref: "#/components/responses/BadMonitorInput"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "409":
@@ -251,6 +257,8 @@ paths:
                 $ref: "#/components/schemas/MonitorResponse"
         "400":
           $ref: "#/components/responses/BadMonitorInput"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "404":
@@ -430,6 +438,8 @@ paths:
                     $ref: "#/components/schemas/IncidentNote"
         "400":
           $ref: "#/components/responses/ValidationError"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "404":
@@ -484,7 +494,7 @@ components:
       type: apiKey
       in: cookie
       name: pulseops_session
-      description: "[Proposal] httpOnly cookie set by register/login. JWT vs server session is still open (README Q1)."
+      description: "httpOnly cookie set by register/login: a JWT (HS256, 7 days) signed with JWT_SECRET (README section 3, PULSE-87). Cleared by logout."
 
   headers:
     SetSessionCookie:
@@ -600,8 +610,19 @@ components:
               code: NOT_FOUND
               message: Not found
               details: []
+    PayloadTooLarge:
+      description: JSON body over the 100kb limit (PAYLOAD_TOO_LARGE, PULSE-111)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: PAYLOAD_TOO_LARGE
+              message: Request body is too large
+              details: []
     RateLimited:
-      description: "[Proposal] Too many requests (RATE_LIMITED)"
+      description: "Too many requests (RATE_LIMITED, PULSE-111): login + register share 10 per 15 min per IP; manual checks 6 per minute per user."
       headers:
         Retry-After:
           description: Seconds to wait
