@@ -2,19 +2,26 @@
 
 ## 1. Repository Structure
 
-PulseOps is a monorepo: frontend, backend (including the monitoring worker) and documentation live in one GitHub repository. This section describes the structure as it currently exists on `main`. For details, see [docs/backend/README.md](../backend/README.md) and [docs/frontend/README.md](../frontend/README.md).
+PulseOps is a monorepo: frontend, backend and documentation live in one GitHub repository. This section describes the structure as it currently exists on `main`. For details, see [docs/backend/README.md](../backend/README.md) and [docs/frontend/README.md](../frontend/README.md).
 
 ```
 techtalks-pulseops/
-├── backend/                  # Express REST API, monitoring logic and worker
+├── .github/                  # GitHub configuration (CI workflows)
+├── backend/                  # Express REST API and monitoring logic
 │   ├── src/
+│   │   ├── app.ts
+│   │   ├── server.ts
+│   │   ├── config/
+│   │   ├── routes/
+│   │   ├── incidents/
 │   │   ├── modules/<feature>/    # *.routes.ts, *.service.ts, *.schemas.ts
-│   │   ├── monitoring/           # URL policy, HTTP check
-│   │   ├── worker/               # Background worker (separate process)
+│   │   ├── monitoring/           # URL policy (urlPolicy.ts)
 │   │   ├── middleware/
 │   │   ├── db/
-│   │   └── lib/
+│   │   ├── lib/
+│   │   └── worker/               # Planned (PULSE-92), not on main yet
 │   ├── prisma/               # Database schema and migrations
+│   ├── scripts/
 │   ├── tests/
 │   └── .env.example
 │
@@ -28,11 +35,19 @@ techtalks-pulseops/
 │   │   └── test/
 │   └── .env.example
 │
+├── docker/                   # Docker support files
 ├── docs/                     # Project documentation
+│   ├── api/
 │   ├── architecture/
 │   ├── backend/
-│   └── frontend/
+│   ├── database/
+│   ├── frontend/
+│   ├── reviews/
+│   └── workflow.md           # Team workflow: PRs, reviews, stacked PRs
 │
+├── docker-compose.yml        # Local development services
+├── package.json              # Root scripts
+├── package-lock.json
 ├── .gitignore
 └── README.md
 ```
@@ -41,9 +56,11 @@ techtalks-pulseops/
 
 | Folder | Responsibility |
 |---|---|
-| backend/ | Express API, monitoring logic and the background worker |
+| backend/ | Express API and monitoring logic (a background worker is planned) |
 | frontend/ | React user interface |
 | docs/ | Technical documentation |
+| docker/, docker-compose.yml | Local development environment |
+| .github/ | CI workflows and GitHub configuration |
 | backend/prisma/ | Database schema and migrations |
 | backend/tests/ | Backend automated tests |
 
@@ -53,7 +70,7 @@ There is no root `.env.example`. Each app has its own: `backend/.env.example` an
 
 ## 2. Branching Conventions
 
-The team uses a main-based branching workflow.
+The team uses a main-based branching workflow. The full process (pull requests, approvals, stacked PRs, merging) is defined in [docs/workflow.md](../workflow.md), which is the single source of truth. This document does not repeat it.
 
 ### Branch Naming Format
 
@@ -66,30 +83,10 @@ The team uses a main-based branching workflow.
 | feature/ | New functionality | feature/PULSE-75-user-auth |
 | fix/ | Bug fixes | fix/PULSE-76-login-error |
 | docs/ | Documentation | docs/PULSE-48-repo-structure |
-| refactor/ | Code improvements | refactor/PULSE-78-cleanup |
 | test/ | Testing | test/PULSE-79-api-tests |
 | chore/ | Maintenance | chore/PULSE-80-dependencies |
 
-### Development Workflow
-
-1. Start from the latest main branch.
-2. Create a branch for the assigned Jira task.
-3. Implement the changes.
-4. Test the changes.
-5. Push the branch to GitHub.
-6. Open a Pull Request targeting main.
-7. Request a review from another developer.
-8. Merge after approval and successful checks, using **Squash and merge**.
-
-### Branching Rules
-
-- `main` is protected: changes go through a Pull Request with 1 approval, and all conversations must be resolved before merging.
-- Developers do not commit directly to main.
-- Each Jira task has its own branch.
-- Every branch name includes its Jira ticket ID.
-- Pull Requests are merged with **Squash and merge**.
-- Merged branches should be deleted.
-- Developers should keep their branches synchronized with main.
+Every branch name includes its Jira ticket ID, and each Jira task has its own branch.
 
 ## 3. Benefits
 
