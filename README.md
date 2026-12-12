@@ -17,7 +17,13 @@ Copy-Item backend\.env.example backend\.env   # first: setup's Prisma step needs
 npm run setup          # installs root, backend and frontend packages and generates Prisma Client
 ```
 
-Then open `backend\.env` and put your database user/password in `DATABASE_URL` and `TEST_DATABASE_URL`.
+Then open `backend\.env`:
+- put your database user/password in `DATABASE_URL` and `TEST_DATABASE_URL`;
+- replace the `JWT_SECRET` placeholder with a random value of at least 32 characters (the API refuses to start with the placeholder). Generate one with:
+
+  ```powershell
+  node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
+  ```
 
 **Database:** pick one option.
 - **Docker** (optional): `npm run db:up` starts PostgreSQL 18.7 with `pulseops_dev` and `pulseops_test`, user/password `postgres`/`postgres`. Stop it with `npm run db:down`. If a local PostgreSQL already uses port 5432, set `PULSEOPS_DB_PORT=5433` first and use that port in `.env`.
