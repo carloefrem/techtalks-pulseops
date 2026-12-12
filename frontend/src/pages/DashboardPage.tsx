@@ -1,10 +1,135 @@
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { listMonitors } from '../api/monitors'
+import type { Monitor } from '../api/types'
 import { useAuth } from '../auth/useAuth'
+import { FormAlert } from '../components/forms/FormAlert'
+import { LoadError } from '../components/LoadError'
+import { MonitorStatusBadge } from '../components/MonitorStatusBadge'
+import { buttonClasses } from '../components/ui/buttonStyles'
 import { Card } from '../components/ui/Card'
 import { PageTitle } from '../components/ui/PageTitle'
+import { apiErrorMessage } from '../lib/apiErrorMessage'
+import { formatDateTime, formatResponseTime } from '../lib/format'
 
-/** /dashboard placeholder until the monitor list arrives (PULSE-91, Sprint 3). */
+/** docs/frontend/README.md §5 and §10 Q6: refresh every 30 s, paused while the tab is hidden. */
+export const DASHBOARD_POLL_MS = 30_000
+
+interface DashboardState {
+  monitors: Monitor[] | null
+  /** The last refresh failed. With `monitors` still set, the older data stays on screen. */
+  error: string | null
+  updatedAt: Date | null
+}
+
+/**
+ * Loads GET /api/monitors now, then again 30 s after each answer while the tab is visible.
+ * Hiding the tab stops the timer; showing it again refreshes at once and restarts it.
+ */
+function useMonitorsPolling(reloadKey: number): DashboardState {
+  const [state, setState] = useState<DashboardState>({ monitors: null, error: null, updatedAt: null })
+
+  useEffect(() => {
+    let stopped = false
+    let timer: ReturnType<typeof setTimeout> | undefined
+    let controller: AbortController | undefined
+
+    function schedule() {
+      clearTimeout(timer)
+      if (!stopped && document.visibilityState !== 'hidden') timer = setTimeout(load, DASHBOARD_POLL_MS)
+    }
+
+    async function load() {
+      clearTimeout(timer)
+      controller?.abort()
+      const current = new AbortController()
+      controller = current
+      try {
+        const monitors = await listMonitors({ signal: current.signal })
+        if (!stopped) setState({ monitors, error: null, updatedAt: new Date() })
+      } catch (error) {
+        if (!stopped && !current.signal.aborted) setState((previous) => ({ ...previous, error: apiErrorMessage(error) }))
+      } finally {
+        if (!current.signal.aborted) schedule()
+      }
+    }
+
+    function onVisibilityChange() {
+      if (document.visibilityState === 'hidden') clearTimeout(timer)
+      else void load()
+    }
+
+    void load()
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    return () => {
+      stopped = true
+      clearTimeout(timer)
+      controller?.abort()
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+    }
+  }, [reloadKey])
+
+  return state
+}
+
+function SummaryTile({ label, value, tone = 'text-slate-900' }: { label: string; value: number; tone?: string }) {
+  return (
+    <Card className="p-4">
+      <dt className="text-sm text-slate-500">{label}</dt>
+      <dd className={`mt-1 text-2xl font-semibold ${tone}`}>{value}</dd>
+    </Card>
+  )
+}
+
+function MonitorCard({ monitor }: { monitor: Monitor }) {
+  return (
+    <li data-testid="monitor-card">
+      <Card className="h-full p-4">
+        <div className="flex items-start justify-between gap-2">
+          <Link
+            to={`/monitors/${encodeURIComponent(monitor.id)}`}
+            className="min-w-0 font-medium break-words text-slate-900 underline-offset-2 hover:underline"
+          >
+            {monitor.name}
+          </Link>
+          <MonitorStatusBadge status={monitor.currentStatus} />
+        </div>
+        <dl className="mt-3 space-y-1 text-sm">
+          <div className="flex justify-between gap-2">
+            <dt className="text-slate-500">Latest response</dt>
+            <dd className="text-right text-slate-800">{monitor.latestCheck ? formatResponseTime(monitor.latestCheck) : '–'}</dd>
+          </div>
+          <div className="flex justify-between gap-2">
+            <dt className="text-slate-500">Last checked</dt>
+            <dd className="text-right text-slate-800">{monitor.lastCheckedAt ? formatDateTime(monitor.lastCheckedAt) : 'Not yet'}</dd>
+          </div>
+        </dl>
+        <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
+          {monitor.openIncidentId && (
+            <Link
+              to={`/incidents/${encodeURIComponent(monitor.openIncidentId)}`}
+              className="font-medium text-red-700 underline-offset-2 hover:underline"
+            >
+              Open incident
+            </Link>
+          )}
+          {!monitor.isActive && <span className="font-medium text-slate-500">Paused</span>}
+        </div>
+      </Card>
+    </li>
+  )
+}
+
+/** /dashboard (PULSE-96, R4): one card per monitor and a summary row, refreshed every 30 s. */
 export function DashboardPage() {
   const { user } = useAuth()
+  const [reloadKey, setReloadKey] = useState(0)
+  const { monitors, error, updatedAt } = useMonitorsPolling(reloadKey)
+
+  const up = monitors?.filter((m) => m.currentStatus === 'up').length ?? 0
+  const down = monitors?.filter((m) => m.currentStatus === 'down').length ?? 0
+  const openIncidents = monitors?.filter((m) => m.openIncidentId !== null).length ?? 0
+
   return (
     <>
       <PageTitle
@@ -15,9 +140,52 @@ export function DashboardPage() {
           </>
         }
       />
-      <Card className="mt-6 border-dashed text-sm text-slate-500 shadow-none">
-        Your monitors with their status and latest response time will appear here in Sprint 3.
-      </Card>
+
+      {monitors === null && !error && (
+        <p className="mt-6 text-slate-600" role="status">
+          Loading monitors…
+        </p>
+      )}
+
+      {monitors === null && error && <LoadError message={error} onRetry={() => setReloadKey((key) => key + 1)} />}
+
+      {monitors !== null && monitors.length === 0 && (
+        <Card className="mt-6 text-center">
+          <p className="text-slate-700">You have no monitors yet.</p>
+          <p className="mt-1 text-sm text-slate-500">Add an API endpoint and PulseOps starts checking it.</p>
+          <Link to="/monitors/new" className={`mt-4 ${buttonClasses('primary', 'md')}`}>
+            Add a monitor
+          </Link>
+        </Card>
+      )}
+
+      {monitors !== null && monitors.length > 0 && (
+        <>
+          {error && (
+            <div className="mt-6">
+              <FormAlert>
+                Couldn't refresh: {error} Showing the data from {updatedAt ? formatDateTime(updatedAt.toISOString()) : 'earlier'}.
+              </FormAlert>
+            </div>
+          )}
+          <dl aria-label="Summary" className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
+            <SummaryTile label="Monitors" value={monitors.length} />
+            <SummaryTile label="Up" value={up} tone="text-emerald-700" />
+            <SummaryTile label="Down" value={down} tone={down > 0 ? 'text-red-700' : 'text-slate-900'} />
+            <SummaryTile label="Open incidents" value={openIncidents} tone={openIncidents > 0 ? 'text-red-700' : 'text-slate-900'} />
+          </dl>
+          <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {monitors.map((monitor) => (
+              <MonitorCard key={monitor.id} monitor={monitor} />
+            ))}
+          </ul>
+          {updatedAt && (
+            <p className="mt-4 text-xs text-slate-500">
+              Updated {formatDateTime(updatedAt.toISOString())}. Refreshes every 30 seconds while this tab is open.
+            </p>
+          )}
+        </>
+      )}
     </>
   )
 }
