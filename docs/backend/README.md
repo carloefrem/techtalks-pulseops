@@ -169,6 +169,7 @@ Later, when their features arrive: authentication settings (the method is undeci
 4. It is **not** the same database as `DATABASE_URL`: the host, port and database name are compared, and `localhost`, `127.0.0.1` and `::1` count as the same host.
 5. `NODE_ENV` is not `production`.
 6. The URL has no `?host=`, `?hostaddr=`, `?port=`, `?database=`, `?dbname=` or `?service=` parameter. node-postgres and psql would use these instead of the address in the URL, so the guard would be checking a different server than the one the tests reach (PULSE-125).
+7. The URL has an explicit port (`localhost:5432`, not `localhost`), and none of `PGHOST`, `PGHOSTADDR`, `PGPORT`, `PGDATABASE` or `PGSERVICE` is set. Without a port, node-postgres and psql use `PGPORT`, so `postgresql://…@localhost/pulseops_test` with `PGPORT=5433` would pass a check for 5432 and connect to 5433; `PGHOSTADDR` and `PGSERVICE` can redirect psql even with a full URL. The error names the variable to unset (PULSE-128).
 
 After the guard passes, the test process sets `DATABASE_URL = TEST_DATABASE_URL` **before** Prisma Client is imported. That makes the app and Prisma use only the test database.
 
@@ -191,6 +192,7 @@ The guard itself gets unit tests:
 - a remote host is rejected
 - production mode is rejected
 - the same database as `DATABASE_URL` is rejected
+- a URL without a port, or with `PGHOST`/`PGHOSTADDR`/`PGPORT`/`PGDATABASE`/`PGSERVICE` set, is rejected
 
 ## 6. Clean checkout, migrations and Prisma (review points 2 and 4)
 

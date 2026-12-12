@@ -61,6 +61,48 @@ describe("test-database guard: URLs that hide the real target", () => {
   });
 });
 
+describe("test-database guard: environment variables that change the target (PULSE-128)", () => {
+  const NO_PORT = "postgresql://me:pw@localhost/pulseops_test";
+
+  it("node-postgres really does use PGPORT when the URL has no port (why this matters)", () => {
+    const saved = process.env.PGPORT;
+    process.env.PGPORT = "5433";
+    try {
+      expect(new pg.Client({ connectionString: NO_PORT }).port).toBe(5433);
+    } finally {
+      if (saved === undefined) delete process.env.PGPORT;
+      else process.env.PGPORT = saved;
+    }
+  });
+
+  it("rejects a TEST_DATABASE_URL without a port", () => {
+    expect(() => assertSafeTestDatabase({ TEST_DATABASE_URL: NO_PORT, DATABASE_URL: DEV })).toThrow(/must include a port/);
+  });
+
+  it("rejects a URL without a port plus PGPORT=5433 (Mirla's case on PR #29)", () => {
+    expect(() => assertSafeTestDatabase({ TEST_DATABASE_URL: NO_PORT, DATABASE_URL: DEV, PGPORT: "5433" })).toThrow();
+  });
+
+  it("refuses to run when any PG* override is set, even with a complete URL, and names it", () => {
+    const url = "postgresql://me:pw@localhost:5432/pulseops_test";
+    for (const name of ["PGHOST", "PGHOSTADDR", "PGPORT", "PGDATABASE", "PGSERVICE"] as const) {
+      expect(() => assertSafeTestDatabase({ TEST_DATABASE_URL: url, DATABASE_URL: DEV, [name]: "x" })).toThrow(new RegExp(`^${name} is set`));
+    }
+  });
+
+  it("ignores an empty PG* variable and harmless ones such as PGPASSWORD", () => {
+    const url = "postgresql://me:pw@localhost:5432/pulseops_test";
+    const env = { TEST_DATABASE_URL: url, DATABASE_URL: DEV, PGPORT: "", PGPASSWORD: "x", PGSSLMODE: "disable" };
+    expect(assertSafeTestDatabase(env)).toBe(url);
+  });
+
+  it("globalSetup stops the run when PGPORT is set", () => {
+    expect(() =>
+      guardTestRun({ TEST_DATABASE_URL: "postgresql://me:pw@localhost:5432/pulseops_test", PGPORT: "5433" }),
+    ).toThrow(/PGPORT is set/);
+  });
+});
+
 describe("globalSetup runs the guard before every test run", () => {
   it("does nothing when no test database is configured (unit tests only)", () => {
     expect(() => guardTestRun({})).not.toThrow();
