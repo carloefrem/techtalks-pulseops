@@ -25,6 +25,8 @@ beforeAll(async () => {
     frontendOrigin: FRONTEND,
     auth: { users, session: { jwtSecret: SECRET, secureCookies: false }, bcryptCost: 4 },
     incidents: { incidents },
+    // These tests register many users; keep the login/register limit (PULSE-111) out of the way.
+    authRateLimit: { windowMs: 60_000, max: 10_000 },
   });
   server = await new Promise<Server>((resolve) => {
     const s = app.listen(0, () => resolve(s));
