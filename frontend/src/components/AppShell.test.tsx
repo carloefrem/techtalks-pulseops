@@ -36,7 +36,9 @@ describe('App shell (PULSE-101)', () => {
 
   it.each([
     ['/monitors', 'Monitors'],
+    ['/monitors/new', 'Add monitor'],
     ['/monitors/42', 'Monitor'],
+    ['/monitors/42/edit', 'Edit monitor'],
     ['/incidents', 'Incidents'],
     ['/incidents/7', 'Incident'],
   ])('%s renders its page inside the shell', async (path, heading) => {
@@ -61,7 +63,7 @@ describe('App shell (PULSE-101)', () => {
     expect(within(nav).getByRole('link', { name: 'Incidents' })).toHaveAttribute('aria-current', 'page')
   })
 
-  it.each(['/monitors', '/monitors/42', '/incidents', '/incidents/7'])('%s is protected: signed-out users go to /login', async (path) => {
+  it.each(['/monitors', '/monitors/new', '/monitors/42', '/monitors/42/edit', '/incidents', '/incidents/7'])('%s is protected: signed-out users go to /login', async (path) => {
     fakeApi({ 'GET /auth/me': unauthenticated() })
     renderApp(path)
     expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
