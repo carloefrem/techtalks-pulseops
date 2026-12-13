@@ -40,6 +40,7 @@ CREATE TABLE monitors (
     current_status    VARCHAR(7)   NOT NULL DEFAULT 'unknown',  -- endpoint health only, NOT incident state
     last_checked_at   TIMESTAMPTZ,                    -- checked_at of the newest APPLIED check
     next_check_at     TIMESTAMPTZ  NOT NULL DEFAULT now(),
+    claimed_until     TIMESTAMPTZ,                    -- lease of a running scheduled check (PULSE-120); NULL = not claimed
     created_at        TIMESTAMPTZ  NOT NULL DEFAULT now(),
     updated_at        TIMESTAMPTZ  NOT NULL DEFAULT now(),
     CONSTRAINT monitors_url_http        CHECK (url ~* '^https?://'),

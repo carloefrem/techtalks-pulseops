@@ -7,6 +7,12 @@ const WorkerEnvSchema = z.object({
   WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(100).default(10),
   // How often the worker looks for due monitors when it is idle.
   WORKER_TICK_MS: z.coerce.number().int().min(500).max(60_000).default(5_000),
+  // On SIGTERM/SIGINT, how long to wait for running checks before exiting anyway (PULSE-120).
+  // Render waits 30 s after SIGTERM before it kills the process, so stay under that.
+  WORKER_SHUTDOWN_TIMEOUT_MS: z.coerce.number().int().min(0).max(120_000).default(20_000),
+  // Check history older than this many days is deleted in small batches (PULSE-120).
+  // 0 (the default) keeps everything: retention is still a team decision (docs/database/README.md §3.5, BR-05).
+  CHECK_RETENTION_DAYS: z.coerce.number().int().min(0).max(3650).default(0),
 });
 
 export type WorkerEnv = z.infer<typeof WorkerEnvSchema>;

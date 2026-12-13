@@ -64,18 +64,28 @@ After connecting, the tests also check that the server really is serving that `_
 
 | `WORKER_CONCURRENCY` | no | worker only, default `10`. Most checks running at once (1–100) |
 | `WORKER_TICK_MS` | no | worker only, default `5000`. How often an idle worker looks for due monitors |
+| `WORKER_SHUTDOWN_TIMEOUT_MS` | no | worker only, default `20000`. How long a stopping worker waits for running checks |
+| `CHECK_RETENTION_DAYS` | no | worker only, default `0` (keep all history). Check results older than this are deleted hourly in batches |
 
 Never commit `.env`. It is already in `.gitignore`.
 
-## Check worker (PULSE-92)
+## Check worker (PULSE-92, PULSE-120)
 
-`npm run worker` starts the scheduled checker as a separate process. Each tick it **claims** active monitors whose `next_check_at` has passed, using one `UPDATE … FROM (SELECT … FOR UPDATE SKIP LOCKED) RETURNING` that also moves `next_check_at` forward by the monitor's interval. Two workers, or two ticks, can't check the same monitor for the same slot. It claims only as many as it has free slots (`WORKER_CONCURRENCY`), so a claimed monitor is checked right away.
+`npm run worker` starts the scheduled checker as a separate process. Each tick it **claims** active monitors that are due (`next_check_at` has passed) and not already claimed. One `UPDATE … FROM (SELECT … FOR UPDATE SKIP LOCKED) RETURNING` sets a **lease**, `claimed_until`, of the monitor's timeout plus 60 s. Two workers, or two ticks, can't check the same monitor at once. It claims only as many monitors as it has free slots (`WORKER_CONCURRENCY`), so a claimed monitor is checked right away.
 
-Each check (`src/monitoring/httpCheck.ts`) runs the URL safety rules again and connects only to the addresses it just checked, doesn't follow redirects, and bounds the whole attempt by `timeout_ms`. With no HTTP response, `http_status` and `response_time_ms` stay `null` and `error_message` says why. `duration_ms` is always saved.
+Each check (`src/monitoring/httpCheck.ts`) runs the URL safety rules again and connects only to the addresses it just checked. It doesn't follow redirects, and `timeout_ms` bounds the whole attempt. With no HTTP response, `http_status` and `response_time_ms` stay `null` and `error_message` says why. `duration_ms` is always saved.
 
-The result is saved by `src/monitoring/completeCheck.ts` in one transaction (docs/database/README.md §4): lock the monitor, insert the `check_results` row, and update `current_status` and `last_checked_at` only if it is newer than the last applied result. For an applied result it then calls the `onCheckSaved` hook with the same transaction. PULSE-94 passes `applyCheckToIncidents` there, so a check and its incident change commit together. The manual check endpoint uses the same `checkMonitor()`.
+The result is saved by `src/monitoring/completeCheck.ts` in one transaction (docs/database/README.md §4):
+1. Lock the monitor and insert the `check_results` row.
+2. For a scheduled check, release the lease and set `next_check_at` one interval after the check started. This only happens if the lease is still this worker's.
+3. Update `current_status` and `last_checked_at`, but only if the result is newer than the last applied one.
+4. For an applied result, call the `onCheckSaved` hook with the same transaction. PULSE-94 passes `applyCheckToIncidents` there, so a check and its incident change commit together. The manual check endpoint uses the same `checkMonitor()`.
 
-On `SIGTERM`/`SIGINT` the worker stops claiming and waits for running checks before it exits. A hard timeout, recovery of claims from a crashed worker, and history retention are PULSE-120.
+**Reliability (PULSE-120)**
+- **Graceful shutdown:** on `SIGTERM`/`SIGINT` (Render sends `SIGTERM` on every deploy), the worker stops claiming. It waits up to `WORKER_SHUTDOWN_TIMEOUT_MS` for running checks, closes the database pool and exits `0`.
+- **Crash recovery:** if a worker dies mid-check, nothing releases its lease. When `claimed_until` passes, the next tick claims the monitor again, so it never stops being checked. A slow worker whose lease already ran out can't release the new worker's lease.
+- **Retention:** with `CHECK_RETENTION_DAYS` above 0, the worker deletes older check results at startup and then hourly, 1000 rows per statement with a short pause between batches. An incident whose first check is deleted keeps its row (`first_check_id` becomes `null`). The default `0` keeps everything, because retention is still a team decision (BR-05).
+- **Heartbeat:** every minute the worker logs `[worker] heartbeat: last loop …, running …, checks saved …`. A missing line or an old "last loop" in the host's logs means the worker has stalled.
 
 ## Security (PULSE-111)
 

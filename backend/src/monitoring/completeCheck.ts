@@ -9,7 +9,9 @@ import type { HttpCheckResult } from "./httpCheck.js";
  * 2. Insert the check_results row. Every result is kept in history, including late ones.
  * 3. Apply it to the monitor only if it is newer than `last_checked_at`. A stale (late) result
  *    changes nothing else.
- * 4. Only when applied: call `onCheckSaved` with the SAME transaction, so the incident change
+ * 4. Scheduled checks only: release the claim (`claimed_until`) and set the next `next_check_at`,
+ *    but only if this worker still holds that lease (PULSE-120). This happens even for a stale result.
+ * 5. Only when applied: call `onCheckSaved` with the SAME transaction, so the incident change
  *    (PULSE-94 `applyCheckToIncidents`) commits together with the check.
  */
 export type Transaction = Parameters<Parameters<PrismaClient["$transaction"]>[0]>[0];
@@ -43,10 +45,16 @@ export interface CompleteCheckOptions {
   trigger: CheckTrigger;
   result: HttpCheckResult;
   onCheckSaved?: OnCheckSaved;
+  /**
+   * The `claimed_until` this scheduled check was claimed with. When set, the lease is released and the
+   * next check is scheduled `interval_seconds` after this one started. A lease that ran out and was taken
+   * by another worker is left alone. Null for manual checks: they don't change the schedule.
+   */
+  lease?: Date | null;
 }
 
 export async function completeCheck(prisma: PrismaClient, options: CompleteCheckOptions): Promise<CompletedCheck | null> {
-  const { monitorId, trigger, result, onCheckSaved } = options;
+  const { monitorId, trigger, result, onCheckSaved, lease } = options;
   return prisma.$transaction(async (tx) => {
     const locked = await tx.$queryRaw<{ id: bigint }[]>`
       SELECT id FROM monitors WHERE id = ${monitorId} FOR UPDATE`;
@@ -76,6 +84,14 @@ export async function completeCheck(prisma: PrismaClient, options: CompleteCheck
       responseTimeMs: created.responseTimeMs,
       errorMessage: created.errorMessage,
     };
+
+    if (lease) {
+      await tx.$executeRaw`
+        UPDATE monitors
+        SET claimed_until = NULL,
+            next_check_at = GREATEST(${check.checkedAt}::timestamptz + make_interval(secs => interval_seconds), now())
+        WHERE id = ${monitorId} AND claimed_until = ${lease}`;
+    }
 
     const status = check.isUp ? "up" : "down";
     const applied = await tx.$executeRaw`
