@@ -125,8 +125,10 @@ export function MonitorsPage() {
                   </p>
                 </div>
 
+                {/* Distinct keys, so React replaces the buttons instead of reusing them: otherwise the
+                    focused Delete button becomes "Yes, delete" and a second Enter deletes the monitor. */}
                 {confirmingId === monitor.id ? (
-                  <div role="group" aria-label={`Confirm delete ${monitor.name}`} className="flex flex-wrap items-center gap-2">
+                  <div key="confirm" role="group" aria-label={`Confirm delete ${monitor.name}`} className="flex flex-wrap items-center gap-2">
                     <span className="text-sm text-slate-700">Delete it with all its checks, incidents and notes?</span>
                     <Button variant="danger" size="sm" onClick={() => handleDelete(monitor)} disabled={deletingId === monitor.id}>
                       {deletingId === monitor.id ? 'Deleting…' : 'Yes, delete'}
@@ -136,7 +138,7 @@ export function MonitorsPage() {
                     </Button>
                   </div>
                 ) : (
-                  <div className="flex items-center gap-2">
+                  <div key="actions" className="flex items-center gap-2">
                     <Link
                       to={`/monitors/${encodeURIComponent(monitor.id)}/edit`}
                       className={buttonClasses('secondary', 'sm')}
