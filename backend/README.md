@@ -39,9 +39,10 @@ After connecting, the tests also check that the server really is serving that `_
 |---|---|
 | `npm run dev` | Start with auto-restart on save |
 | `npm run build` / `npm start` | Compile `src/` to `dist/` / run `dist/server.js` |
+| `npm run worker` / `npm run start:worker` | Start the check worker (from source / from `dist/`). It runs as its own process next to the API |
 | `npm run typecheck` | Type errors in `src/`, `scripts/` and `tests/` |
 | `npm test` | All tests (database tests are skipped when `TEST_DATABASE_URL` is not set) |
-| `npm run test:db` | Database tests: connectivity and the auth user store (needs `TEST_DATABASE_URL`) |
+| `npm run test:db` | Database tests: connectivity, the auth user store and the check worker (needs `TEST_DATABASE_URL`) |
 | `npm run db:generate` | Generate Prisma Client into `src/generated/` (not committed) |
 | `npm run db:deploy` | Apply committed migrations to `DATABASE_URL` |
 | `npm run db:migrate` | Create a new migration in development (read the generated SQL before committing) |
@@ -61,7 +62,20 @@ After connecting, the tests also check that the server really is serving that `_
 | `TRUST_PROXY` | no | default `0`. Number of reverse proxies in front of the API; set `1` when deployed behind a host's proxy so rate limits see real client IPs |
 | `JWT_SECRET` | yes | signs login sessions; at least 32 random characters. Generate one with `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"` |
 
+| `WORKER_CONCURRENCY` | no | worker only, default `10`. Most checks running at once (1–100) |
+| `WORKER_TICK_MS` | no | worker only, default `5000`. How often an idle worker looks for due monitors |
+
 Never commit `.env`. It is already in `.gitignore`.
+
+## Check worker (PULSE-92)
+
+`npm run worker` starts the scheduled checker as a separate process. Each tick it **claims** active monitors whose `next_check_at` has passed, using one `UPDATE … FROM (SELECT … FOR UPDATE SKIP LOCKED) RETURNING` that also moves `next_check_at` forward by the monitor's interval. Two workers, or two ticks, can't check the same monitor for the same slot. It claims only as many as it has free slots (`WORKER_CONCURRENCY`), so a claimed monitor is checked right away.
+
+Each check (`src/monitoring/httpCheck.ts`) runs the URL safety rules again and connects only to the addresses it just checked, doesn't follow redirects, and bounds the whole attempt by `timeout_ms`. With no HTTP response, `http_status` and `response_time_ms` stay `null` and `error_message` says why. `duration_ms` is always saved.
+
+The result is saved by `src/monitoring/completeCheck.ts` in one transaction (docs/database/README.md §4): lock the monitor, insert the `check_results` row, and update `current_status` and `last_checked_at` only if it is newer than the last applied result. For an applied result it then calls the `onCheckSaved` hook with the same transaction. PULSE-94 passes `applyCheckToIncidents` there, so a check and its incident change commit together. The manual check endpoint uses the same `checkMonitor()`.
+
+On `SIGTERM`/`SIGINT` the worker stops claiming and waits for running checks before it exits. A hard timeout, recovery of claims from a crashed worker, and history retention are PULSE-120.
 
 ## Security (PULSE-111)
 
