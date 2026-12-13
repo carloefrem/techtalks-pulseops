@@ -9,6 +9,12 @@ const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
  * (also ?hostaddr=, ?dbname=, ?service=) connect somewhere other than the URL says.
  */
 const OVERRIDE_PARAMS = ["host", "hostaddr", "port", "database", "dbname", "service"];
+/**
+ * Environment variables that node-postgres (PGHOST, PGPORT, PGDATABASE) and psql (also PGHOSTADDR,
+ * PGSERVICE) use for anything the URL leaves out, so they can move the connection without the URL
+ * changing (PULSE-128).
+ */
+export const OVERRIDE_ENV_VARS = ["PGHOST", "PGHOSTADDR", "PGPORT", "PGDATABASE", "PGSERVICE"] as const;
 
 function parse(url: string, label: string): URL {
   let parsed: URL;
@@ -33,14 +39,21 @@ export function assertSafeTestDatabase(env: {
   TEST_DATABASE_URL?: string;
   DATABASE_URL?: string;
   NODE_ENV?: string;
+  [name: string]: string | undefined;
 }): string {
   if (env.NODE_ENV === "production") throw new Error("Refusing to run tests with NODE_ENV=production");
   if (!env.TEST_DATABASE_URL) throw new Error("TEST_DATABASE_URL is not set (see backend/.env.example)");
+  const envOverride = OVERRIDE_ENV_VARS.find((name) => env[name]);
+  if (envOverride) {
+    throw new Error(`Unset ${envOverride} before running tests (node-postgres and psql use it to change where they connect)`);
+  }
 
   const test = parse(env.TEST_DATABASE_URL, "TEST_DATABASE_URL");
   const name = dbName(test);
   if (!name.endsWith("_test")) throw new Error(`Test database name must end with _test (got "${name || "(none)"}")`);
   if (!LOCAL_HOSTS.has(test.hostname)) throw new Error(`Test database must be on this computer (got host "${test.hostname}")`);
+  // Without a port, node-postgres and psql fall back to PGPORT, so the guard can't know the real target.
+  if (!test.port) throw new Error("TEST_DATABASE_URL must include a port (e.g. localhost:5432)");
 
   if (env.DATABASE_URL) {
     const dev = parse(env.DATABASE_URL, "DATABASE_URL");
