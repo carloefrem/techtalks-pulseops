@@ -166,14 +166,15 @@ Later, when their features arrive: authentication settings (the method is undeci
 1. `TEST_DATABASE_URL` is set and parses as a `postgresql://` URL.
 2. Its database name ends with **`_test`**.
 3. Its host is local (`localhost`, `127.0.0.1` or `::1`).
-4. It is **not** the same database as `DATABASE_URL`: the host, port and database name are compared.
+4. It is **not** the same database as `DATABASE_URL`: the host, port and database name are compared, and `localhost`, `127.0.0.1` and `::1` count as the same host.
 5. `NODE_ENV` is not `production`.
+6. The URL has no `?host=`, `?hostaddr=`, `?port=`, `?database=`, `?dbname=` or `?service=` parameter. node-postgres and psql would use these instead of the address in the URL, so the guard would be checking a different server than the one the tests reach (PULSE-125).
 
 After the guard passes, the test process sets `DATABASE_URL = TEST_DATABASE_URL` **before** Prisma Client is imported. That makes the app and Prisma use only the test database.
 
 **Where the guard runs**
 - `scripts/test-db.ts` (`db:test:prepare`) runs the guard, then runs `prisma migrate deploy` with `DATABASE_URL` set to the test URL.
-- Vitest `globalSetup` runs the guard again, so even a direct `npx vitest` call is protected.
+- Vitest `globalSetup` (`tests/setup/globalSetup.ts`) runs the guard again whenever `TEST_DATABASE_URL` is set, so even a direct `npx vitest` call is protected.
 - `tests/setup/reset.ts` empties the tables (`TRUNCATE … RESTART IDENTITY CASCADE`) between integration tests. It refuses to run unless the guard already passed in this process.
 
 **Exact commands** (from `backend/`, after section 6's setup):
