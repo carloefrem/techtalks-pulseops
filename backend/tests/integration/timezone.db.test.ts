@@ -46,9 +46,13 @@ describe.runIf(enabled)("UTC sessions on a non-UTC server (PULSE-127)", () => {
   });
 
   it("reads a DEFAULT now() timestamp back as the right instant", async () => {
+    // Insert with raw SQL so PostgreSQL's own DEFAULT now() fills created_at. With prisma.user.create,
+    // Prisma sends createdAt itself and the write and read shifts cancel out, so the test would pass without the fix.
     const before = Date.now();
-    const user = await prisma.user.create({ data: { email, passwordHash: "$2b$04$hash" } });
+    const [inserted] = await prisma.$queryRaw<{ id: bigint }[]>`
+      INSERT INTO users (email, password_hash) VALUES (${email}, '$2b$04$hash') RETURNING id`;
     const after = Date.now();
+    const user = await prisma.user.findUniqueOrThrow({ where: { id: inserted.id } });
     expect(user.createdAt.getTime()).toBeGreaterThanOrEqual(before - SLACK_MS);
     expect(user.createdAt.getTime()).toBeLessThanOrEqual(after + SLACK_MS);
   });
