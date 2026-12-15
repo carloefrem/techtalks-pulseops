@@ -60,8 +60,21 @@ After connecting, the tests also check that the server really is serving that `_
 | `TEST_DATABASE_URL` | tests only | your `pulseops_test` database |
 | `TRUST_PROXY` | no | default `0`. Number of reverse proxies in front of the API; set `1` when deployed behind a host's proxy so rate limits see real client IPs |
 | `JWT_SECRET` | yes | signs login sessions; at least 32 random characters. Generate one with `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"` |
+| `HEARTBEAT_URL` | no | empty = off. `https` ping URL from an outside service (e.g. healthchecks.io). Secret: never logged |
+| `HEARTBEAT_INTERVAL_SECONDS` | no | default `300` (5 min), allowed 60–3600 |
 
 Never commit `.env`. It is already in `.gitignore`.
+
+## Heartbeat: knowing when PulseOps itself is down (PULSE-117)
+
+Lesson from the AWS S3 outage (2017): the status page depended on the system that was down, so it kept saying "all good". PulseOps watches other people's APIs, but if PulseOps stops, it just goes quiet.
+
+- When `HEARTBEAT_URL` is set, the server sends a "still alive" ping to that URL right away and then every `HEARTBEAT_INTERVAL_SECONDS`.
+- It only says "alive" if the database answers. If the database is down, it pings `<HEARTBEAT_URL>/fail`, so the alert comes at once.
+- The outside service runs somewhere else. When the pings stop (crash, bad deploy, host down), it emails the team.
+- A failed ping is logged (without the URL) and never crashes the server. Each ping times out after 10 s, and a slow ping is never stacked on top of another.
+- **Setup:** create a check on healthchecks.io (free), with the period matching the interval (5 min) and a grace time of about 5 min, add the team's emails, and put its ping URL in `HEARTBEAT_URL` in the host's environment settings.
+- **Free hosting caveat:** a free Render web service sleeps after about 15 minutes without visitors, and the pings stop then too, which looks like an outage. Turn the heartbeat on where the process runs all the time (the worker from PULSE-92, which can call the same `startHeartbeat`), or accept that alert while on the free plan.
 
 ## Security (PULSE-111)
 
