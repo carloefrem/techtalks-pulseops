@@ -4,6 +4,8 @@ import { checkDatabase } from "../../src/db/checkDatabase.js";
 import { completeCheck, type SavedCheckRow } from "../../src/monitoring/completeCheck.js";
 import type { HttpCheckResult } from "../../src/monitoring/httpCheck.js";
 import { CheckScheduler, checkMonitor, claimDueMonitors } from "../../src/worker/scheduler.js";
+import { createManualCheckRunner, PrismaCheckRepository } from "../../src/modules/checks/prismaCheckRepository.js";
+import { PrismaMonitorRepository } from "../../src/modules/monitors/prismaMonitorRepository.js";
 import { assertConnectedToTestDatabase, assertSafeTestDatabase } from "../setup/guard.js";
 
 // Claiming and completing checks against the real PostgreSQL test database (PULSE-92).
@@ -239,5 +241,57 @@ describe.runIf(enabled)("check worker on PostgreSQL (PULSE-92)", () => {
       "manual",
     );
     expect(done?.check.trigger).toBe("manual");
+  });
+
+  describe("check history and manual check (routes' storage)", () => {
+    it("lists one monitor's checks newest first, with limit and a strict before", async () => {
+      const m = await newMonitor();
+      const other = await newMonitor();
+      const t0 = Date.parse("2026-12-01T09:00:00.000Z");
+      for (let i = 0; i < 4; i++) {
+        await completeCheck(prisma, { monitorId: m.id, trigger: "scheduled", result: i === 1 ? timedOut(new Date(t0 + i * 60_000)) : up(new Date(t0 + i * 60_000)) });
+      }
+      await completeCheck(prisma, { monitorId: other.id, trigger: "scheduled", result: up(new Date(t0 + 30_000)) });
+
+      const repo = new PrismaCheckRepository(prisma);
+      const page = await repo.listForMonitor(m.id, { limit: 2 });
+      expect(page.map((c) => c.checkedAt.toISOString())).toEqual(["2026-12-01T09:03:00.000Z", "2026-12-01T09:02:00.000Z"]);
+
+      const older = await repo.listForMonitor(m.id, { limit: 10, before: page[1]!.checkedAt });
+      expect(older.map((c) => c.checkedAt.toISOString())).toEqual(["2026-12-01T09:01:00.000Z", "2026-12-01T09:00:00.000Z"]);
+      expect(older[0]).toMatchObject({ monitorId: m.id, isUp: false, httpStatus: null, responseTimeMs: null, durationMs: 10003 });
+      expect(older[1]).toMatchObject({ isUp: true, httpStatus: 200, responseTimeMs: 35, durationMs: 40, errorMessage: null });
+    });
+
+    it("runs a manual check on a paused monitor, saves it and updates the monitor, without moving next_check_at", async () => {
+      const next = new Date(Date.now() + 3_600_000);
+      const m = await newMonitor({ isActive: false, nextCheckAt: next });
+      const runCheck = createManualCheckRunner({ prisma, check: async () => timedOut() });
+      const monitors = new PrismaMonitorRepository(prisma);
+
+      const record = await monitors.findForUser(userId, m.id);
+      const check = await runCheck(record!);
+      expect(check).toMatchObject({ monitorId: m.id, isUp: false, httpStatus: null, durationMs: 10003 });
+
+      const saved = await prisma.checkResult.findUniqueOrThrow({ where: { id: check!.id } });
+      expect(saved.trigger).toBe("manual");
+      const after = await monitors.findForUser(userId, m.id);
+      expect(after?.currentStatus).toBe("down");
+      expect(after?.latestCheck?.id).toBe(check!.id);
+      expect(after?.nextCheckAt.getTime()).toBe(next.getTime());
+    });
+
+    it("returns null when the monitor was deleted while the check ran", async () => {
+      const m = await newMonitor();
+      const record = await new PrismaMonitorRepository(prisma).findForUser(userId, m.id);
+      const runCheck = createManualCheckRunner({
+        prisma,
+        check: async () => {
+          await prisma.monitor.delete({ where: { id: m.id } });
+          return up();
+        },
+      });
+      expect(await runCheck(record!)).toBeNull();
+    });
   });
 });

@@ -85,6 +85,8 @@ paths:
                   code: EMAIL_TAKEN
                   message: An account with this email already exists
                   details: []
+        "429":
+          $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
 
@@ -667,6 +669,8 @@ components:
               type: string
               enum:
                 - VALIDATION_ERROR
+                - INVALID_JSON
+                - PAYLOAD_TOO_LARGE
                 - UNSAFE_URL
                 - UNAUTHENTICATED
                 - INVALID_CREDENTIALS

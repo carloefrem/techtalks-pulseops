@@ -17,7 +17,13 @@ Copy-Item backend\.env.example backend\.env   # first: setup's Prisma step needs
 npm run setup          # installs root, backend and frontend packages and generates Prisma Client
 ```
 
-Then open `backend\.env` and put your database user/password in `DATABASE_URL` and `TEST_DATABASE_URL`.
+Then open `backend\.env`:
+- put your database user/password in `DATABASE_URL` and `TEST_DATABASE_URL`;
+- replace the `JWT_SECRET` placeholder with a random value of at least 32 characters (the API refuses to start with the placeholder). Generate one with:
+
+  ```powershell
+  node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
+  ```
 
 **Database:** pick one option.
 - **Docker** (optional): `npm run db:up` starts PostgreSQL 18.7 with `pulseops_dev` and `pulseops_test`, user/password `postgres`/`postgres`. Stop it with `npm run db:down`. If a local PostgreSQL already uses port 5432, set `PULSEOPS_DB_PORT=5433` first and use that port in `.env`.
@@ -381,6 +387,7 @@ GitHub is the source of truth for code, reviews, and versioned technical configu
 | [Backend structure and configuration plan](docs/backend/README.md) | PULSE-67 | Merged (#2) |
 | [REST API contract](docs/api/README.md) and [OpenAPI spec](docs/api/openapi.yaml) | PULSE-26 | Merged (#5); updated by feature PRs as decisions are made |
 | [Frontend structure and setup plan](docs/frontend/README.md) | PULSE-64 | Merged (#6) |
+| [Deployment on Render](docs/deployment.md) and [`render.yaml`](render.yaml) | PULSE-98 | In review; hosting accounts not created yet |
 | [Repository workflow](docs/workflow.md) | PULSE-22 | This PR (#4) |
 | [PRD and MVP scope](https://www.notion.so/41a4cd9e492d80429fe9fca7d4197128) | PULSE-19 | Notion, v1.1, accepted as the working guide (Nov 21) |
 | [System architecture (TDD)](https://www.notion.so/41b4cd9e492d8039a742d90d649d93b9) | PULSE-24 | Notion, architecture sections written; review pending (PULSE-55) |
