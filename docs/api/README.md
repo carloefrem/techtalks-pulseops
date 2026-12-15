@@ -1,6 +1,6 @@
 # PulseOps REST API contract (PULSE-26)
 
-**Status:** Merged (PR #5, Nov 23). Implemented so far on `main`: `GET /api/health` (PR #7), `ROUTE_NOT_FOUND` for unknown routes (PR #13) and the URL safety rules in §6.4 (PR #11). Auth (§3, §5.2) is in review in PR #16. Feature PRs update this contract as decisions are made.
+**Status:** Merged (PR #5, Nov 23). Implemented so far on `main`: `GET /api/health` (PR #7), `ROUTE_NOT_FOUND` for unknown routes (PR #13), the URL safety rules in §6.4 (PR #11), auth (§3, §5.2; PR #16) and the API security rules in §2: rate limits, `INVALID_JSON`, `PAYLOAD_TOO_LARGE`, security headers and strict CORS (PR #17). Feature PRs update this contract as decisions are made.
 **Author:** Gaelle · **Reviewer:** Majd
 **Covers:** PULSE-60 (routes and payloads), PULSE-61 (validation, errors, access rules), PULSE-62 (alignment with the schema and user journey)
 **Machine-readable version:** [`openapi.yaml`](openapi.yaml) (OpenAPI 3.0.3). Import it into Bruno with *Collection → Import → OpenAPI V3*.
@@ -136,6 +136,8 @@ Exactly as PR #2 defines it. It doesn't touch the database.
 ```
 
 `POST /api/auth/login` takes `{ "email", "password" }` and returns `200` with the same `{ "user": ... }` body. `GET /api/auth/me` returns the same body. `POST /api/auth/logout` returns `204` and clears the cookie.
+
+Register and login share one rate limit (10 requests per 15 minutes per client IP). Past it, both return `429 RATE_LIMITED` with a `Retry-After` header (§2).
 
 The response never contains `password_hash`.
 

@@ -4,6 +4,7 @@ import { notFound } from "./middleware/notFound.js";
 import { errorHandler } from "./middleware/errorHandler.js";
 import { authRateLimiter, securityHeaders, strictCors, type RateLimitSettings } from "./middleware/security.js";
 import { createAuthRouter, type AuthDeps } from "./modules/auth/auth.routes.js";
+import { createMonitorsRouter, type MonitorDeps } from "./modules/monitors/monitors.routes.js";
 
 /** JSON bodies above this size get 413 PAYLOAD_TOO_LARGE. */
 export const JSON_BODY_LIMIT = "100kb";
@@ -16,6 +17,8 @@ export interface AppOptions {
    * build the app without them.
    */
   auth?: AuthDeps;
+  /** Monitor routes (R2, PULSE-89). Need `auth` for the session settings. */
+  monitors?: MonitorDeps;
   /** Overrides the login/register rate limit (tests use a small one). */
   authRateLimit?: RateLimitSettings;
   /**
@@ -29,7 +32,7 @@ export interface AppOptions {
  * Builds the Express app without opening a port, so tests can use it directly.
  * server.ts is the only place that calls listen().
  */
-export function createApp({ frontendOrigin, auth, authRateLimit, trustProxy = 0 }: AppOptions) {
+export function createApp({ frontendOrigin, auth, monitors, authRateLimit, trustProxy = 0 }: AppOptions) {
   const app = express();
 
   app.disable("x-powered-by");
@@ -43,6 +46,10 @@ export function createApp({ frontendOrigin, auth, authRateLimit, trustProxy = 0 
     const limitAuth = authRateLimiter(authRateLimit);
     app.use(["/api/auth/login", "/api/auth/register"], limitAuth);
     app.use("/api", createAuthRouter(auth));
+  }
+  if (monitors) {
+    if (!auth) throw new Error("createApp: monitors routes need auth (session settings)");
+    app.use("/api", createMonitorsRouter(monitors, auth.session));
   }
 
   app.use(notFound);

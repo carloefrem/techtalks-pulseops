@@ -61,11 +61,23 @@ After connecting, the tests also check that the server really is serving that `_
 | `TEST_DATABASE_URL` | tests only | your `pulseops_test` database |
 | `TRUST_PROXY` | no | default `0`. Number of reverse proxies in front of the API; set `1` when deployed behind a host's proxy so rate limits see real client IPs |
 | `JWT_SECRET` | yes | signs login sessions; at least 32 random characters. Generate one with `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"` |
-
+| `HEARTBEAT_URL` | no | empty = off. `https` ping URL from an outside service (e.g. healthchecks.io). Secret: never logged |
+| `HEARTBEAT_INTERVAL_SECONDS` | no | default `300` (5 min), allowed 60–3600 |
 | `WORKER_CONCURRENCY` | no | worker only, default `10`. Most checks running at once (1–100) |
 | `WORKER_TICK_MS` | no | worker only, default `5000`. How often an idle worker looks for due monitors |
 
 Never commit `.env`. It is already in `.gitignore`.
+
+## Heartbeat: knowing when PulseOps itself is down (PULSE-117)
+
+Lesson from the AWS S3 outage (2017): the status page depended on the system that was down, so it kept saying "all good". PulseOps watches other people's APIs, but if PulseOps stops, it just goes quiet.
+
+- When `HEARTBEAT_URL` is set, the server sends a "still alive" ping to that URL right away and then every `HEARTBEAT_INTERVAL_SECONDS`.
+- It only says "alive" if the database answers. If the database is down, it pings `<HEARTBEAT_URL>/fail`, so the alert comes at once.
+- The outside service runs somewhere else. When the pings stop (crash, bad deploy, host down), it emails the team.
+- A failed ping is logged (without the URL) and never crashes the server. Each ping times out after 10 s, and a slow ping is never stacked on top of another.
+- **Setup:** create a check on healthchecks.io (free), with the period matching the interval (5 min) and a grace time of about 5 min, add the team's emails, and put its ping URL in `HEARTBEAT_URL` in the host's environment settings.
+- **Free hosting caveat:** a free Render web service sleeps after about 15 minutes without visitors, and the pings stop then too, which looks like an outage. Turn the heartbeat on where the process runs all the time (the worker from PULSE-92, which can call the same `startHeartbeat`), or accept that alert while on the free plan.
 
 ## Check worker (PULSE-92)
 
@@ -103,6 +115,13 @@ On `SIGTERM`/`SIGINT` the worker stops claiming and waits for running checks bef
 | POST | `/api/auth/login` | `200 {"user":{...}}` and sets the session cookie. `401 INVALID_CREDENTIALS` |
 | POST | `/api/auth/logout` | `204`, clears the session cookie |
 | GET | `/api/auth/me` | `200 {"user":{...}}`, or `401 UNAUTHENTICATED` without a valid session |
+| GET | `/api/monitors` | `200 {"monitors":[...]}`: the signed-in user's monitors, ordered by name |
+| POST | `/api/monitors` | `201 {"monitor":{...}}`. `400 VALIDATION_ERROR` / `UNSAFE_URL`, `409 DUPLICATE_MONITOR_URL` / `DUPLICATE_MONITOR_NAME` |
+| GET | `/api/monitors/{id}` | `200 {"monitor":{...}}`, or `404 NOT_FOUND` (missing, malformed ID, or another user's) |
+| PATCH | `/api/monitors/{id}` | `200 {"monitor":{...}}`: any subset of the create fields plus `isActive`. Same `400`/`404`/`409` rules |
+| DELETE | `/api/monitors/{id}` | `204`. Its checks, incidents and notes are deleted too |
+
+**Monitors (PULSE-89):** every monitor route needs a session and only sees the signed-in user's monitors (BR-01). The URL is saved as typed. A normalized copy (`url_normalized`, docs/api/README.md §6.3) is unique per user in the database, so two equivalent URLs can't both be saved, even by concurrent requests. Each create, and each edit that changes the URL, runs the URL safety check (`src/monitoring/urlPolicy.ts`, PULSE-90) first.
 
 **Sessions (PULSE-87):** a signed JWT (HS256, 7 days) in the `pulseops_session` cookie: `HttpOnly`, `SameSite=Lax`, `Path=/api`, and `Secure` in production. The frontend never reads it; it only sends requests with `credentials: "include"`. Protected routes use `requireAuth`, which puts the user's ID in `res.locals.userId`.
 `JWT_SECRET` must be a real random value: the `.env.example` placeholder is rejected at startup.
