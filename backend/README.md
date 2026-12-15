@@ -87,6 +87,12 @@ Each check (`src/monitoring/httpCheck.ts`) runs the URL safety rules again and c
 
 The result is saved by `src/monitoring/completeCheck.ts` in one transaction (docs/database/README.md §4): lock the monitor, insert the `check_results` row, and update `current_status` and `last_checked_at` only if it is newer than the last applied result. For an applied result it then calls the `onCheckSaved` hook with the same transaction. PULSE-94 passes `applyCheckToIncidents` there, so a check and its incident change commit together. The manual check endpoint uses the same `checkMonitor()`.
 
+### Check routes
+
+- `GET /api/monitors/:id/checks?limit=50&before=<ISO time>`: the monitor's history, newest first. `limit` is 1–500 (default 50). `nextBefore` in the response is the `before` for the next page, or `null` on the last page.
+- `POST /api/monitors/:id/checks`: runs a check now with the worker's own `checkMonitor()`, waits for it (at most `timeout_ms`) and returns `201` with `{ check, monitor }`. It works on a paused monitor too and doesn't move `next_check_at`. Limited to 6 per minute per user (`manualCheckRateLimiter`, PULSE-111).
+- Both need a session; another user's monitor is `404`. Code: `src/modules/checks/`.
+
 On `SIGTERM`/`SIGINT` the worker stops claiming and waits for running checks before it exits. A hard timeout, recovery of claims from a crashed worker, and history retention are PULSE-120.
 
 ## Security (PULSE-111)

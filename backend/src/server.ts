@@ -5,6 +5,7 @@ import { checkDatabase } from "./db/checkDatabase.js";
 import { createPrisma } from "./db/prisma.js";
 import { startHeartbeat } from "./monitoring/heartbeat.js";
 import { PrismaUserRepository } from "./modules/auth/prismaUserRepository.js";
+import { createManualCheckRunner, PrismaCheckRepository } from "./modules/checks/prismaCheckRepository.js";
 import { PrismaMonitorRepository } from "./modules/monitors/prismaMonitorRepository.js";
 
 let env;
@@ -25,6 +26,9 @@ const app = createApp({
     session: { jwtSecret: env.JWT_SECRET, secureCookies: env.NODE_ENV === "production" },
   },
   monitors: { monitors: new PrismaMonitorRepository(prisma) },
+  // PULSE-94 adds `onCheckSaved: applyCheckToIncidents` here and in the worker, so manual and
+  // scheduled checks open incidents the same way.
+  checks: { history: new PrismaCheckRepository(prisma), runCheck: createManualCheckRunner({ prisma }) },
 });
 
 const server = app.listen(env.PORT, () => {
