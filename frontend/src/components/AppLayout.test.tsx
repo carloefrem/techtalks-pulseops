@@ -22,6 +22,8 @@ describe('AppLayout logout button (PULSE-110)', () => {
   it('stays signed in and says so when logout fails (API unavailable)', async () => {
     fakeApi({
       'GET /auth/me': jsonResponse(200, { user: testUser }),
+      // The dashboard loads monitors (PULSE-96); answer it so its alert isn't mistaken for the logout one.
+      'GET /monitors': jsonResponse(200, { monitors: [] }),
       'POST /auth/logout': new TypeError('Failed to fetch'),
     })
     const { user } = renderApp('/dashboard')
