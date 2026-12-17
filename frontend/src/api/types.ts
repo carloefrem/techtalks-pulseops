@@ -88,10 +88,31 @@ export interface Monitor {
   updatedAt: string
 }
 
-/** GET /api/monitors/{id} → 200 */
+/** GET /api/monitors/{id}, POST /api/monitors → 201, PATCH /api/monitors/{id} → 200 */
 export interface MonitorResponse {
   monitor: Monitor
 }
+
+/** GET /api/monitors → 200, ordered by name (no pagination in the MVP). */
+export interface MonitorsResponse {
+  monitors: Monitor[]
+}
+
+/**
+ * POST /api/monitors body (docs/api/README.md §5.3, §6.2). Only `name` and `url` are required;
+ * the backend fills in the defaults. Unknown fields are rejected (Zod .strict()).
+ */
+export interface MonitorInput {
+  name: string
+  url: string
+  httpMethod?: 'GET' | 'HEAD'
+  intervalSeconds?: number
+  timeoutMs?: number
+  expectedStatus?: number | null
+}
+
+/** PATCH /api/monitors/{id} body: any subset of the create fields, plus `isActive`. */
+export type MonitorUpdate = Partial<MonitorInput> & { isActive?: boolean }
 
 /** GET /api/monitors/{id}/checks → 200 (newest first) */
 export interface ChecksPage {
