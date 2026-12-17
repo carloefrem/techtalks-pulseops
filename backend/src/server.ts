@@ -5,6 +5,7 @@ import { checkDatabase } from "./db/checkDatabase.js";
 import { createPrisma } from "./db/prisma.js";
 import { startHeartbeat } from "./monitoring/heartbeat.js";
 import { PrismaUserRepository } from "./modules/auth/prismaUserRepository.js";
+import { PrismaIncidentRepository } from "./modules/incidents/prismaIncidentRepository.js";
 import { PrismaMonitorRepository } from "./modules/monitors/prismaMonitorRepository.js";
 
 let env;
@@ -25,6 +26,7 @@ const app = createApp({
     session: { jwtSecret: env.JWT_SECRET, secureCookies: env.NODE_ENV === "production" },
   },
   monitors: { monitors: new PrismaMonitorRepository(prisma) },
+  incidents: { incidents: new PrismaIncidentRepository(prisma) },
 });
 
 const server = app.listen(env.PORT, () => {
