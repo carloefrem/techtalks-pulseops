@@ -73,7 +73,7 @@ export interface SchedulerOptions extends CheckRunnerDeps {
 export class CheckScheduler {
   private readonly inFlight = new Set<Promise<void>>();
   private timer: NodeJS.Timeout | null = null;
-  private ticking = false;
+  private currentTick: Promise<number> | null = null;
   private stopped = true;
 
   constructor(private readonly options: SchedulerOptions) {
@@ -95,20 +95,27 @@ export class CheckScheduler {
     this.stopped = true;
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
-    await Promise.allSettled([...this.inFlight]);
+    // A tick may be mid-claim: let it finish, so the monitors it claimed are launched and awaited
+    // below instead of being left claimed but never checked.
+    await this.currentTick?.catch(() => 0);
+    await this.idle();
   }
 
   /** One pass: claim what fits in the free slots and start those checks. Returns how many started. */
   async tick(): Promise<number> {
-    if (this.ticking) return 0;
-    this.ticking = true;
-    try {
+    if (this.currentTick) return 0;
+    const run = (async () => {
       const free = this.options.concurrency - this.inFlight.size;
       const claimed = await claimDueMonitors(this.options.prisma, free);
+      // Launch even if stop() was called meanwhile: these are already claimed, and stop() waits for them.
       for (const monitor of claimed) this.launch(monitor);
       return claimed.length;
+    })();
+    this.currentTick = run;
+    try {
+      return await run;
     } finally {
-      this.ticking = false;
+      this.currentTick = null;
     }
   }
 

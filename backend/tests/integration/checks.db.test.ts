@@ -228,6 +228,28 @@ describe.runIf(enabled)("check worker on PostgreSQL (PULSE-92)", () => {
       expect(await prisma.checkResult.count({ where: { monitor: { userId }, trigger: "scheduled" } })).toBe(7);
     });
 
+    it("stop() during a claim still checks what that claim took (no monitor left claimed and unchecked)", async () => {
+      const m = await newMonitor();
+      let checked = 0;
+      const scheduler = new CheckScheduler({
+        prisma,
+        concurrency: 2,
+        tickMs: 1000,
+        log: { info: () => {}, error: () => {} },
+        check: async () => {
+          await new Promise((r) => setTimeout(r, 100));
+          checked += 1;
+          return up();
+        },
+      });
+      const ticking = scheduler.tick(); // claim query in flight
+      await scheduler.stop(); // SIGTERM arrives mid-claim
+      // stop() must not return until the claimed monitor has been checked and saved.
+      expect(checked).toBe(1);
+      expect(await prisma.checkResult.count({ where: { monitorId: m.id } })).toBe(1);
+      expect(await ticking).toBe(1);
+    });
+
     it("stop() waits for the checks already running", async () => {
       await newMonitor();
       let finished = false;
