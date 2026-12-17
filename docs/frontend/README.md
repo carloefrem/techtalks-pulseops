@@ -141,7 +141,8 @@ Each page lists the API calls it uses, from `docs/api/README.md` section 5. Only
 | `/` | Starter page with API status | `GET /api/health` | PULSE-65, PULSE-72 |
 | `/register`, `/login` | Sign up / sign in | `POST /api/auth/register`, `POST /api/auth/login` | later (R1) |
 | `/dashboard` | My monitors with status and latest response time | `GET /api/monitors` | later (R2, R4) |
-| `/monitors/new`, `/monitors/:id/edit` | Add / edit form | `POST`, `PATCH /api/monitors/...` | later (R2) |
+| `/monitors` | My monitors: status, URL as text, edit, delete with confirmation | `GET /api/monitors`, `DELETE /api/monitors/:id` | PULSE-91 |
+| `/monitors/new`, `/monitors/:id/edit` | Add / edit form; API errors shown on their field by `code` (`UNSAFE_URL`, `DUPLICATE_MONITOR_URL`, `DUPLICATE_MONITOR_NAME`, `VALIDATION_ERROR`); edit sends only the changed fields | `POST /api/monitors`, `GET`/`PATCH /api/monitors/:id` | PULSE-91 |
 | `/monitors/:id` | Detail: history, chart, manual check | `GET /api/monitors/:id`, `GET`/`POST .../checks` | later (R3, R4) |
 | `/incidents`, `/incidents/:id` | Incident list, detail, notes, resolve | `GET /api/incidents...`, `POST .../notes`, `POST .../resolve` | later (R5) |
 | `*` | Not found | – | PULSE-65 |

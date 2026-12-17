@@ -5,6 +5,7 @@ import { errorHandler } from "./middleware/errorHandler.js";
 import { authRateLimiter, securityHeaders, strictCors, type RateLimitSettings } from "./middleware/security.js";
 import { createAuthRouter, type AuthDeps } from "./modules/auth/auth.routes.js";
 import { createChecksRouter, type CheckDeps } from "./modules/checks/checks.routes.js";
+import { createIncidentsRouter, type IncidentDeps } from "./modules/incidents/incidents.routes.js";
 import { createMonitorsRouter, type MonitorDeps } from "./modules/monitors/monitors.routes.js";
 
 /** JSON bodies above this size get 413 PAYLOAD_TOO_LARGE. */
@@ -22,6 +23,8 @@ export interface AppOptions {
   monitors?: MonitorDeps;
   /** Check history and manual check routes (R3, PULSE-92). Need `monitors`. */
   checks?: CheckDeps;
+  /** Incident routes (R5, PULSE-94). Need `auth` for the session settings. */
+  incidents?: IncidentDeps;
   /** Overrides the login/register rate limit (tests use a small one). */
   authRateLimit?: RateLimitSettings;
   /**
@@ -35,7 +38,7 @@ export interface AppOptions {
  * Builds the Express app without opening a port, so tests can use it directly.
  * server.ts is the only place that calls listen().
  */
-export function createApp({ frontendOrigin, auth, monitors, checks, authRateLimit, trustProxy = 0 }: AppOptions) {
+export function createApp({ frontendOrigin, auth, monitors, checks, incidents, authRateLimit, trustProxy = 0 }: AppOptions) {
   const app = express();
 
   app.disable("x-powered-by");
@@ -56,6 +59,10 @@ export function createApp({ frontendOrigin, auth, monitors, checks, authRateLimi
     // Before the monitors router, so /monitors/:id/checks is handled (and authenticated) once.
     if (checks) app.use("/api", createChecksRouter(monitors.monitors, checks, auth.session));
     app.use("/api", createMonitorsRouter(monitors, auth.session));
+  }
+  if (incidents) {
+    if (!auth) throw new Error("createApp: incident routes need auth (session settings)");
+    app.use("/api", createIncidentsRouter(incidents, auth.session));
   }
 
   app.use(notFound);

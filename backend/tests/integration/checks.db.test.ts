@@ -5,6 +5,7 @@ import { completeCheck, type SavedCheckRow } from "../../src/monitoring/complete
 import type { HttpCheckResult } from "../../src/monitoring/httpCheck.js";
 import { CheckScheduler, checkMonitor, claimDueMonitors } from "../../src/worker/scheduler.js";
 import { createManualCheckRunner, PrismaCheckRepository } from "../../src/modules/checks/prismaCheckRepository.js";
+import { applyCheckToIncidents } from "../../src/incidents/incidentLifecycle.js";
 import { PrismaMonitorRepository } from "../../src/modules/monitors/prismaMonitorRepository.js";
 import { assertConnectedToTestDatabase, assertSafeTestDatabase } from "../setup/guard.js";
 
@@ -168,6 +169,24 @@ describe.runIf(enabled)("check worker on PostgreSQL (PULSE-92)", () => {
       ).rejects.toThrow("incident insert failed");
       expect(await prisma.checkResult.count({ where: { monitorId: m.id } })).toBe(0);
       expect((await prisma.monitor.findUniqueOrThrow({ where: { id: m.id } })).currentStatus).toBe("unknown");
+    });
+
+    it("a failed manual check opens one incident, and a later success records recovery (PULSE-94)", async () => {
+      const m = await newMonitor();
+      const monitors = new PrismaMonitorRepository(prisma);
+      const fail = createManualCheckRunner({ prisma, onCheckSaved: applyCheckToIncidents, check: async () => timedOut() });
+      await fail((await monitors.findForUser(userId, m.id))!);
+      await fail((await monitors.findForUser(userId, m.id))!);
+      const open = await prisma.incident.findMany({ where: { monitorId: m.id } });
+      expect(open).toHaveLength(1);
+      expect(open[0]).toMatchObject({ status: "open", recoveredAt: null });
+      expect((await monitors.findForUser(userId, m.id))?.openIncidentId).toBe(open[0]!.id);
+
+      const ok = createManualCheckRunner({ prisma, onCheckSaved: applyCheckToIncidents, check: async () => up() });
+      await ok((await monitors.findForUser(userId, m.id))!);
+      const after = await prisma.incident.findUniqueOrThrow({ where: { id: open[0]!.id } });
+      expect(after.status).toBe("open");
+      expect(after.recoveredAt).not.toBeNull();
     });
 
     it("returns null when the monitor was deleted while the check ran", async () => {
