@@ -47,9 +47,11 @@ describe('App shell (PULSE-101)', () => {
   })
 
   it('keeps the detail route id as a string (docs/api/README.md section 1)', async () => {
-    signedIn()
+    const fetchMock = signedIn()
     renderApp('/monitors/9007199254740993')
-    expect(await screen.findByText(/Monitor #9007199254740993/)).toBeInTheDocument()
+    await screen.findByRole('heading', { name: 'Monitor', level: 1 })
+    // 2^53 + 1 would turn into ...992 if it were ever converted to a number.
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toContain('/api/monitors/9007199254740993')
   })
 
   it('marks the parent section active on a detail page', async () => {

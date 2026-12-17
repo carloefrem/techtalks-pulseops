@@ -61,6 +61,43 @@ describe("test-database guard: URLs that hide the real target", () => {
   });
 });
 
+describe("test-database guard: a URL with no port, or PG* variables in the shell (PULSE-128)", () => {
+  it("node-postgres really does fall back to PGPORT when the URL has no port (why this matters)", () => {
+    const before = process.env.PGPORT;
+    process.env.PGPORT = "5433";
+    try {
+      const client = new pg.Client({ connectionString: "postgresql://me:pw@localhost/pulseops_test" });
+      expect(client.port).toBe(5433);
+    } finally {
+      if (before === undefined) delete process.env.PGPORT;
+      else process.env.PGPORT = before;
+    }
+  });
+
+  it("rejects a TEST_DATABASE_URL with no explicit port", () => {
+    expect(() =>
+      assertSafeTestDatabase({ TEST_DATABASE_URL: "postgresql://me:pw@localhost/pulseops_test", DATABASE_URL: DEV }),
+    ).toThrow(/must include a port/);
+  });
+
+  it("refuses to run while a PG* connection variable is set, and names it", () => {
+    for (const name of ["PGHOST", "PGHOSTADDR", "PGPORT", "PGDATABASE", "PGSERVICE"]) {
+      expect(() =>
+        assertSafeTestDatabase({
+          TEST_DATABASE_URL: "postgresql://me:pw@localhost:5432/pulseops_test",
+          DATABASE_URL: DEV,
+          [name]: "x",
+        }),
+      ).toThrow(new RegExp(`Unset ${name}`));
+    }
+  });
+
+  it("still accepts an explicit port when no PG* variable is set", () => {
+    const url = "postgresql://me:pw@localhost:5433/pulseops_test";
+    expect(assertSafeTestDatabase({ TEST_DATABASE_URL: url, DATABASE_URL: DEV, PGPASSWORD: "harmless" })).toBe(url);
+  });
+});
+
 describe("globalSetup runs the guard before every test run", () => {
   it("does nothing when no test database is configured (unit tests only)", () => {
     expect(() => guardTestRun({})).not.toThrow();
