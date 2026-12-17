@@ -3,8 +3,10 @@ import { createApp } from "./app.js";
 import { loadEnv } from "./config/env.js";
 import { checkDatabase } from "./db/checkDatabase.js";
 import { createPrisma } from "./db/prisma.js";
+import { applyCheckToIncidents } from "./incidents/incidentLifecycle.js";
 import { startHeartbeat } from "./monitoring/heartbeat.js";
 import { PrismaUserRepository } from "./modules/auth/prismaUserRepository.js";
+import { createManualCheckRunner, PrismaCheckRepository } from "./modules/checks/prismaCheckRepository.js";
 import { PrismaIncidentRepository } from "./modules/incidents/prismaIncidentRepository.js";
 import { PrismaMonitorRepository } from "./modules/monitors/prismaMonitorRepository.js";
 
@@ -26,6 +28,11 @@ const app = createApp({
     session: { jwtSecret: env.JWT_SECRET, secureCookies: env.NODE_ENV === "production" },
   },
   monitors: { monitors: new PrismaMonitorRepository(prisma) },
+  checks: {
+    history: new PrismaCheckRepository(prisma),
+    // A failed manual check opens an incident the same way a scheduled one does (PULSE-94).
+    runCheck: createManualCheckRunner({ prisma, onCheckSaved: applyCheckToIncidents }),
+  },
   incidents: { incidents: new PrismaIncidentRepository(prisma) },
 });
 

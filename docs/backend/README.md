@@ -90,6 +90,8 @@ backend/
 | `dev` | `tsx watch src/server.ts` | Run locally; restarts on save |
 | `build` | `tsc -p tsconfig.build.json` | Compile `src/` to `dist/` (`dist/server.js`) |
 | `start` | `node dist/server.js` | Run the compiled build |
+| `worker` | `tsx src/worker/main.ts` | Run the check worker locally (PULSE-92), a separate process from the API |
+| `start:worker` | `node dist/worker/main.js` | Run the compiled worker |
 | `typecheck` | `tsc -p tsconfig.json` | Type errors in src, scripts and tests (`noEmit`) |
 | `db:generate` | `prisma generate` | Generate Prisma Client. **Required after `npm ci`** and after schema changes |
 | `db:migrate` | `prisma migrate dev` | Create or apply migrations on your **dev** database |

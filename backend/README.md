@@ -39,9 +39,10 @@ After connecting, the tests also check that the server really is serving that `_
 |---|---|
 | `npm run dev` | Start with auto-restart on save |
 | `npm run build` / `npm start` | Compile `src/` to `dist/` / run `dist/server.js` |
+| `npm run worker` / `npm run start:worker` | Start the check worker (from source / from `dist/`). It runs as its own process next to the API |
 | `npm run typecheck` | Type errors in `src/`, `scripts/` and `tests/` |
 | `npm test` | All tests (database tests are skipped when `TEST_DATABASE_URL` is not set) |
-| `npm run test:db` | Database tests: connectivity, the auth user store, monitors, incidents and UTC timestamps (needs `TEST_DATABASE_URL`) |
+| `npm run test:db` | Database tests: connectivity, the auth user store, monitors, the check worker, incidents and UTC timestamps (needs `TEST_DATABASE_URL`) |
 | `npm run db:generate` | Generate Prisma Client into `src/generated/` (not committed) |
 | `npm run db:deploy` | Apply committed migrations to `DATABASE_URL` |
 | `npm run db:migrate` | Create a new migration in development (read the generated SQL before committing) |
@@ -68,6 +69,8 @@ Why: `@prisma/adapter-pg` 7.10.1 assumes a UTC session. In any other session, ti
 | `JWT_SECRET` | yes | signs login sessions; at least 32 random characters. Generate one with `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"` |
 | `HEARTBEAT_URL` | no | empty = off. `https` ping URL from an outside service (e.g. healthchecks.io). Secret: never logged |
 | `HEARTBEAT_INTERVAL_SECONDS` | no | default `300` (5 min), allowed 60–3600 |
+| `WORKER_CONCURRENCY` | no | worker only, default `10`. Most checks running at once (1–100) |
+| `WORKER_TICK_MS` | no | worker only, default `5000`. How often an idle worker looks for due monitors |
 
 Never commit `.env`. It is already in `.gitignore`.
 
@@ -82,12 +85,28 @@ Lesson from the AWS S3 outage (2017): the status page depended on the system tha
 - **Setup:** create a check on healthchecks.io (free), with the period matching the interval (5 min) and a grace time of about 5 min, add the team's emails, and put its ping URL in `HEARTBEAT_URL` in the host's environment settings.
 - **Free hosting caveat:** a free Render web service sleeps after about 15 minutes without visitors, and the pings stop then too, which looks like an outage. Turn the heartbeat on where the process runs all the time (the worker from PULSE-92, which can call the same `startHeartbeat`), or accept that alert while on the free plan.
 
+## Check worker (PULSE-92)
+
+`npm run worker` starts the scheduled checker as a separate process. Each tick it **claims** active monitors whose `next_check_at` has passed, using one `UPDATE … FROM (SELECT … FOR UPDATE SKIP LOCKED) RETURNING` that also moves `next_check_at` forward by the monitor's interval. Two workers, or two ticks, can't check the same monitor for the same slot. It claims only as many as it has free slots (`WORKER_CONCURRENCY`), so a claimed monitor is checked right away.
+
+Each check (`src/monitoring/httpCheck.ts`) runs the URL safety rules again and connects only to the addresses it just checked, doesn't follow redirects, and bounds the whole attempt by `timeout_ms`. With no HTTP response, `http_status` and `response_time_ms` stay `null` and `error_message` says why. `duration_ms` is always saved.
+
+The result is saved by `src/monitoring/completeCheck.ts` in one transaction (docs/database/README.md §4): lock the monitor, insert the `check_results` row, and update `current_status` and `last_checked_at` only if it is newer than the last applied result. For an applied result it then calls the `onCheckSaved` hook with the same transaction. PULSE-94 passes `applyCheckToIncidents` there, so a check and its incident change commit together. The manual check endpoint uses the same `checkMonitor()`.
+
+### Check routes
+
+- `GET /api/monitors/:id/checks?limit=50&before=<ISO time>`: the monitor's history, newest first. `limit` is 1–500 (default 50). `nextBefore` in the response is the `before` for the next page, or `null` on the last page.
+- `POST /api/monitors/:id/checks`: runs a check now with the worker's own `checkMonitor()`, waits for it (at most `timeout_ms`) and returns `201` with `{ check, monitor }`. It works on a paused monitor too and doesn't move `next_check_at`. Limited to 6 per minute per user (`manualCheckRateLimiter`, PULSE-111).
+- Both need a session; another user's monitor is `404`. Code: `src/modules/checks/`.
+
+On `SIGTERM`/`SIGINT` the worker stops claiming and waits for running checks before it exits. A hard timeout, recovery of claims from a crashed worker, and history retention are PULSE-120.
+
 ## Security (PULSE-111)
 
 - **Headers:** `helmet` with a strict CSP (`default-src 'none'`), since the API serves only JSON. No `X-Powered-By`.
 - **CORS:** only `FRONTEND_ORIGIN` gets `Access-Control-*` headers (with credentials). Any other origin gets none.
 - **Body size:** JSON bodies over 100 kb get `413 PAYLOAD_TOO_LARGE`.
-- **Rate limits:** `POST /api/auth/login` and `/register` share 10 requests per 15 minutes per client IP, then `429 RATE_LIMITED` with `Retry-After`. `manualCheckRateLimiter()` (6 per minute per signed-in user) is ready for `POST /api/monitors/:id/checks` (PULSE-92): mount it after `requireAuth`, which provides the `res.locals.userId` it keys on.
+- **Rate limits:** `POST /api/auth/login` and `/register` share 10 requests per 15 minutes per client IP, then `429 RATE_LIMITED` with `Retry-After`. `POST /api/monitors/:id/checks` allows 6 per minute per signed-in user (`manualCheckRateLimiter()`, mounted after `requireAuth`, which provides the `res.locals.userId` it keys on).
 - **Behind a proxy:** set `TRUST_PROXY=1` when deployed, or every client shares the proxy's IP and one budget. With `TRUST_PROXY=0` (local), a spoofed `X-Forwarded-For` is ignored.
 - **Known limitations (MVP):** the counters live in memory, so they reset when the server restarts and aren't shared if several API instances run (a Redis store would fix both). Successful logins count toward the limit too, which is fine at 10 per 15 minutes.
 
