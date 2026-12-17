@@ -41,13 +41,19 @@ After connecting, the tests also check that the server really is serving that `_
 | `npm run build` / `npm start` | Compile `src/` to `dist/` / run `dist/server.js` |
 | `npm run typecheck` | Type errors in `src/`, `scripts/` and `tests/` |
 | `npm test` | All tests (database tests are skipped when `TEST_DATABASE_URL` is not set) |
-| `npm run test:db` | Database tests: connectivity, the auth user store and incidents (needs `TEST_DATABASE_URL`) |
+| `npm run test:db` | Database tests: connectivity, the auth user store, monitors, incidents and UTC timestamps (needs `TEST_DATABASE_URL`) |
 | `npm run db:generate` | Generate Prisma Client into `src/generated/` (not committed) |
 | `npm run db:deploy` | Apply committed migrations to `DATABASE_URL` |
 | `npm run db:migrate` | Create a new migration in development (read the generated SQL before committing) |
 | `npm run db:check` | Connectivity check: prints `db ok ...` or exits with code 1 |
 | `npm run db:test:prepare` | Guard + apply migrations to `TEST_DATABASE_URL` |
 | `npm run db:studio` | Browse your local data |
+
+## Time zone
+
+The API pins every database connection to UTC (`-c TimeZone=UTC` in `src/db/prisma.ts`, PULSE-127), whatever the server's `TimeZone` setting is. A local PostgreSQL installed on a Windows laptop set to Beirut needs no extra setup. All `TIMESTAMPTZ` values are returned as UTC ISO 8601 strings, such as `2026-12-13T10:00:00.000Z`.
+
+Why: `@prisma/adapter-pg` 7.10.1 assumes a UTC session. In any other session, timestamps set by the database (`DEFAULT now()`) come back shifted by the server's offset, and dates written by the API are stored shifted the other way.
 
 ## Environment variables
 
@@ -56,7 +62,7 @@ After connecting, the tests also check that the server really is serving that `_
 | `NODE_ENV` | no | default `development` |
 | `PORT` | no | default `3001` |
 | `FRONTEND_ORIGIN` | yes | the only origin allowed by CORS |
-| `DATABASE_URL` | yes | your `pulseops_dev` database |
+| `DATABASE_URL` | yes | your `pulseops_dev` database (every connection runs in UTC, see below) |
 | `TEST_DATABASE_URL` | tests only | your `pulseops_test` database |
 | `TRUST_PROXY` | no | default `0`. Number of reverse proxies in front of the API; set `1` when deployed behind a host's proxy so rate limits see real client IPs |
 | `JWT_SECRET` | yes | signs login sessions; at least 32 random characters. Generate one with `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"` |
