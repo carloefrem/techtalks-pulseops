@@ -41,13 +41,19 @@ After connecting, the tests also check that the server really is serving that `_
 | `npm run build` / `npm start` | Compile `src/` to `dist/` / run `dist/server.js` |
 | `npm run typecheck` | Type errors in `src/`, `scripts/` and `tests/` |
 | `npm test` | All tests (database tests are skipped when `TEST_DATABASE_URL` is not set) |
-| `npm run test:db` | Database tests: connectivity and the auth user store (needs `TEST_DATABASE_URL`) |
+| `npm run test:db` | Database tests: connectivity, the auth user store, monitors, incidents and UTC timestamps (needs `TEST_DATABASE_URL`) |
 | `npm run db:generate` | Generate Prisma Client into `src/generated/` (not committed) |
 | `npm run db:deploy` | Apply committed migrations to `DATABASE_URL` |
 | `npm run db:migrate` | Create a new migration in development (read the generated SQL before committing) |
 | `npm run db:check` | Connectivity check: prints `db ok ...` or exits with code 1 |
 | `npm run db:test:prepare` | Guard + apply migrations to `TEST_DATABASE_URL` |
 | `npm run db:studio` | Browse your local data |
+
+## Time zone
+
+The API pins every database connection to UTC (`-c TimeZone=UTC` in `src/db/prisma.ts`, PULSE-127), whatever the server's `TimeZone` setting is. A local PostgreSQL installed on a Windows laptop set to Beirut needs no extra setup. All `TIMESTAMPTZ` values are returned as UTC ISO 8601 strings, such as `2026-12-13T10:00:00.000Z`.
+
+Why: `@prisma/adapter-pg` 7.10.1 assumes a UTC session. In any other session, timestamps set by the database (`DEFAULT now()`) come back shifted by the server's offset, and dates written by the API are stored shifted the other way.
 
 ## Environment variables
 
@@ -56,11 +62,34 @@ After connecting, the tests also check that the server really is serving that `_
 | `NODE_ENV` | no | default `development` |
 | `PORT` | no | default `3001` |
 | `FRONTEND_ORIGIN` | yes | the only origin allowed by CORS |
-| `DATABASE_URL` | yes | your `pulseops_dev` database |
+| `DATABASE_URL` | yes | your `pulseops_dev` database (every connection runs in UTC, see below) |
 | `TEST_DATABASE_URL` | tests only | your `pulseops_test` database |
+| `TRUST_PROXY` | no | default `0`. Number of reverse proxies in front of the API; set `1` when deployed behind a host's proxy so rate limits see real client IPs |
 | `JWT_SECRET` | yes | signs login sessions; at least 32 random characters. Generate one with `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"` |
+| `HEARTBEAT_URL` | no | empty = off. `https` ping URL from an outside service (e.g. healthchecks.io). Secret: never logged |
+| `HEARTBEAT_INTERVAL_SECONDS` | no | default `300` (5 min), allowed 60–3600 |
 
 Never commit `.env`. It is already in `.gitignore`.
+
+## Heartbeat: knowing when PulseOps itself is down (PULSE-117)
+
+Lesson from the AWS S3 outage (2017): the status page depended on the system that was down, so it kept saying "all good". PulseOps watches other people's APIs, but if PulseOps stops, it just goes quiet.
+
+- When `HEARTBEAT_URL` is set, the server sends a "still alive" ping to that URL right away and then every `HEARTBEAT_INTERVAL_SECONDS`.
+- It only says "alive" if the database answers. If the database is down, it pings `<HEARTBEAT_URL>/fail`, so the alert comes at once.
+- The outside service runs somewhere else. When the pings stop (crash, bad deploy, host down), it emails the team.
+- A failed ping is logged (without the URL) and never crashes the server. Each ping times out after 10 s, and a slow ping is never stacked on top of another.
+- **Setup:** create a check on healthchecks.io (free), with the period matching the interval (5 min) and a grace time of about 5 min, add the team's emails, and put its ping URL in `HEARTBEAT_URL` in the host's environment settings.
+- **Free hosting caveat:** a free Render web service sleeps after about 15 minutes without visitors, and the pings stop then too, which looks like an outage. Turn the heartbeat on where the process runs all the time (the worker from PULSE-92, which can call the same `startHeartbeat`), or accept that alert while on the free plan.
+
+## Security (PULSE-111)
+
+- **Headers:** `helmet` with a strict CSP (`default-src 'none'`), since the API serves only JSON. No `X-Powered-By`.
+- **CORS:** only `FRONTEND_ORIGIN` gets `Access-Control-*` headers (with credentials). Any other origin gets none.
+- **Body size:** JSON bodies over 100 kb get `413 PAYLOAD_TOO_LARGE`.
+- **Rate limits:** `POST /api/auth/login` and `/register` share 10 requests per 15 minutes per client IP, then `429 RATE_LIMITED` with `Retry-After`. `manualCheckRateLimiter()` (6 per minute per signed-in user) is ready for `POST /api/monitors/:id/checks` (PULSE-92): mount it after `requireAuth`, which provides the `res.locals.userId` it keys on.
+- **Behind a proxy:** set `TRUST_PROXY=1` when deployed, or every client shares the proxy's IP and one budget. With `TRUST_PROXY=0` (local), a spoofed `X-Forwarded-For` is ignored.
+- **Known limitations (MVP):** the counters live in memory, so they reset when the server restarts and aren't shared if several API instances run (a Redis store would fix both). Successful logins count toward the limit too, which is fine at 10 per 15 minutes.
 
 ## Database and migrations
 
@@ -79,6 +108,19 @@ Never commit `.env`. It is already in `.gitignore`.
 | POST | `/api/auth/login` | `200 {"user":{...}}` and sets the session cookie. `401 INVALID_CREDENTIALS` |
 | POST | `/api/auth/logout` | `204`, clears the session cookie |
 | GET | `/api/auth/me` | `200 {"user":{...}}`, or `401 UNAUTHENTICATED` without a valid session |
+| GET | `/api/monitors` | `200 {"monitors":[...]}`: the signed-in user's monitors, ordered by name |
+| POST | `/api/monitors` | `201 {"monitor":{...}}`. `400 VALIDATION_ERROR` / `UNSAFE_URL`, `409 DUPLICATE_MONITOR_URL` / `DUPLICATE_MONITOR_NAME` |
+| GET | `/api/monitors/{id}` | `200 {"monitor":{...}}`, or `404 NOT_FOUND` (missing, malformed ID, or another user's) |
+| PATCH | `/api/monitors/{id}` | `200 {"monitor":{...}}`: any subset of the create fields plus `isActive`. Same `400`/`404`/`409` rules |
+| DELETE | `/api/monitors/{id}` | `204`. Its checks, incidents and notes are deleted too |
+| GET | `/api/incidents` | `200 {"incidents":[...],"nextBefore":...}`, newest first. Filters: `status`, `monitorId`, `limit`, `before` |
+| GET | `/api/incidents/{id}` | `200 {"incident":{...,"notes":[...]}}`, notes oldest first |
+| POST | `/api/incidents/{id}/notes` | `201 {"note":{...}}`. `400 VALIDATION_ERROR` for an empty or over-2000-character note |
+| POST | `/api/incidents/{id}/resolve` | `200 {"incident":{...}}`. `409 MONITOR_STILL_DOWN`, `409 INCIDENT_ALREADY_RESOLVED` |
+
+**Monitors (PULSE-89):** every monitor route needs a session and only sees the signed-in user's monitors (BR-01). The URL is saved as typed. A normalized copy (`url_normalized`, docs/api/README.md §6.3) is unique per user in the database, so two equivalent URLs can't both be saved, even by concurrent requests. Each create, and each edit that changes the URL, runs the URL safety check (`src/monitoring/urlPolicy.ts`, PULSE-90) first.
+
+**Incidents (PULSE-94):** every incident route needs a session. Another user's incident (or monitor, in `?monitorId=`) and a malformed ID all return `404 NOT_FOUND` (BR-01, contract §6.5).
 
 **Sessions (PULSE-87):** a signed JWT (HS256, 7 days) in the `pulseops_session` cookie: `HttpOnly`, `SameSite=Lax`, `Path=/api`, and `Secure` in production. The frontend never reads it; it only sends requests with `credentials: "include"`. Protected routes use `requireAuth`, which puts the user's ID in `res.locals.userId`.
 `JWT_SECRET` must be a real random value: the `.env.example` placeholder is rejected at startup.
@@ -86,3 +128,10 @@ Never commit `.env`. It is already in `.gitignore`.
 **Known limitation (MVP):** the session is stateless, so logout only clears the cookie. A token that was copied before logout stays valid until it expires (7 days), and changing `JWT_SECRET` is the only way to revoke every session at once. A later option is a per-user `token_version` column checked by `requireAuth`, bumped on logout or password change.
 
 Unknown routes return `404 {"error":{"code":"ROUTE_NOT_FOUND",...}}` (`NOT_FOUND` is kept for a missing or not-owned resource), and malformed JSON returns `400 INVALID_JSON`.
+
+**Incidents (PULSE-94):** checks open incidents and record recovery; only the owner resolves them (BR-04).
+The check worker and the manual check (PULSE-92) call `applyCheckToIncidents(tx, check)` from `src/incidents/incidentLifecycle.ts` right after saving each check, in the same transaction:
+
+- A failed check opens an incident if none is open (severity from `severityForOutcome()`), or continues the open one. The partial unique index keeps it to one open incident per monitor, even when checks race.
+- A successful check sets `recovered_at` on the open incident. It never resolves it.
+- `POST /incidents/{id}/resolve` succeeds only when the monitor is `up` **and** a successful check has been recorded since the failure (`recovered_at`). This is what the database's `incidents_resolve_needs_recovery` constraint requires. Until the worker runs, no incident can be resolved.

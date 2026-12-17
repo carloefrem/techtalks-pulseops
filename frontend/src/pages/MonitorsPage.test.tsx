@@ -73,6 +73,26 @@ describe('MonitorsPage (PULSE-91)', () => {
     ])
   })
 
+  it('does not delete when Enter is pressed twice on Delete (the confirm needs its own action)', async () => {
+    const fetchMock = fakeApi({
+      ...me,
+      'GET /monitors': jsonResponse(200, { monitors: [payments] }),
+      'DELETE /monitors/7': new Response(null, { status: 204 }),
+    })
+    const { user } = renderApp('/monitors')
+
+    const deleteButton = await screen.findByRole('button', { name: 'Delete Payments API' })
+    deleteButton.focus()
+    await user.keyboard('{Enter}')
+    expect(screen.getByRole('group', { name: 'Confirm delete Payments API' })).toBeInTheDocument()
+    // "Yes, delete" must not inherit the focus that the Delete button had.
+    expect(screen.getByRole('button', { name: 'Yes, delete' })).not.toHaveFocus()
+
+    await user.keyboard('{Enter}')
+    expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'DELETE')).toBe(false)
+    expect(screen.getByRole('link', { name: 'Payments API' })).toBeInTheDocument()
+  })
+
   it('keeps the monitor and shows an error when the delete fails', async () => {
     fakeApi({
       ...me,
