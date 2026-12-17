@@ -72,11 +72,12 @@ function useMonitorsPolling(reloadKey: number): DashboardState {
   return state
 }
 
-function SummaryTile({ label, value, tone = 'text-slate-900' }: { label: string; value: number; tone?: string }) {
+function SummaryTile({ label, value, tone = 'text-slate-900', note }: { label: string; value: number; tone?: string; note?: string }) {
   return (
     <Card className="p-4">
       <dt className="text-sm text-slate-500">{label}</dt>
       <dd className={`mt-1 text-2xl font-semibold ${tone}`}>{value}</dd>
+      {note && <dd className="mt-1 text-xs text-slate-500">{note}</dd>}
     </Card>
   )
 }
@@ -126,8 +127,11 @@ export function DashboardPage() {
   const [reloadKey, setReloadKey] = useState(0)
   const { monitors, error, updatedAt } = useMonitorsPolling(reloadKey)
 
-  const up = monitors?.filter((m) => m.currentStatus === 'up').length ?? 0
-  const down = monitors?.filter((m) => m.currentStatus === 'down').length ?? 0
+  // A paused monitor keeps its last status, but it is no longer checked, so it counts in neither Up nor Down.
+  const active = monitors?.filter((m) => m.isActive) ?? []
+  const paused = (monitors?.length ?? 0) - active.length
+  const up = active.filter((m) => m.currentStatus === 'up').length
+  const down = active.filter((m) => m.currentStatus === 'down').length
   const openIncidents = monitors?.filter((m) => m.openIncidentId !== null).length ?? 0
 
   return (
@@ -164,12 +168,14 @@ export function DashboardPage() {
           {error && (
             <div className="mt-6">
               <FormAlert>
-                Couldn't refresh: {error} Showing the data from {updatedAt ? formatDateTime(updatedAt.toISOString()) : 'earlier'}.
+                <p className="font-medium">Couldn't refresh the dashboard.</p>
+                <p>{error}</p>
+                <p>Showing the data from {updatedAt ? formatDateTime(updatedAt.toISOString()) : 'earlier'}.</p>
               </FormAlert>
             </div>
           )}
           <dl aria-label="Summary" className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
-            <SummaryTile label="Monitors" value={monitors.length} />
+            <SummaryTile label="Monitors" value={monitors.length} note={paused > 0 ? `${paused} paused` : undefined} />
             <SummaryTile label="Up" value={up} tone="text-emerald-700" />
             <SummaryTile label="Down" value={down} tone={down > 0 ? 'text-red-700' : 'text-slate-900'} />
             <SummaryTile label="Open incidents" value={openIncidents} tone={openIncidents > 0 ? 'text-red-700' : 'text-slate-900'} />

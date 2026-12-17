@@ -59,6 +59,25 @@ describe('DashboardPage (PULSE-96)', () => {
     expect(summary('Open incidents')).toBe('1')
   })
 
+  it('leaves paused monitors out of Up and Down, and says how many are paused', async () => {
+    const pausedUp = makeMonitor({ id: '4', name: 'Old API', currentStatus: 'up', isActive: false })
+    const pausedDown = makeMonitor({ id: '5', name: 'Legacy API', currentStatus: 'down', isActive: false })
+    fakeApi({ ...me, 'GET /monitors': jsonResponse(200, { monitors: [upMonitor, downMonitor, pausedUp, pausedDown] }) })
+    renderApp('/dashboard')
+    await screen.findAllByTestId('monitor-card')
+    expect(summary('Monitors')).toBe('4')
+    expect(summary('Up')).toBe('1')
+    expect(summary('Down')).toBe('1')
+    expect(within(screen.getByLabelText('Summary')).getByText('2 paused')).toBeInTheDocument()
+  })
+
+  it('shows no paused note when every monitor is active', async () => {
+    fakeApi({ ...me, 'GET /monitors': jsonResponse(200, { monitors: [upMonitor, downMonitor] }) })
+    renderApp('/dashboard')
+    await screen.findAllByTestId('monitor-card')
+    expect(within(screen.getByLabelText('Summary')).queryByText(/paused/)).not.toBeInTheDocument()
+  })
+
   it('marks paused monitors', async () => {
     fakeApi({ ...me, 'GET /monitors': jsonResponse(200, { monitors: [makeMonitor({ isActive: false })] }) })
     renderApp('/dashboard')
@@ -185,7 +204,13 @@ describe('DashboardPage polling (PULSE-96)', () => {
     await advance(0)
 
     await advance(DASHBOARD_POLL_MS)
-    expect(screen.getByRole('alert')).toHaveTextContent("Couldn't refresh")
+    const alert = screen.getByRole('alert')
+    // Heading, reason and "showing older data" are separate lines, not one run-on sentence.
+    const lines = Array.from(alert.querySelectorAll('p'), (line) => line.textContent)
+    expect(lines).toHaveLength(3)
+    expect(lines[0]).toBe("Couldn't refresh the dashboard.")
+    expect(lines[1]).toBe('Something went wrong. Please try again.')
+    expect(lines[2]).toMatch(/^Showing the data from .+\.$/)
     expect(screen.getByRole('link', { name: 'Payments API' })).toBeInTheDocument()
 
     await advance(DASHBOARD_POLL_MS)
