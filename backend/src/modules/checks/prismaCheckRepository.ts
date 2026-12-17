@@ -65,6 +65,7 @@ export function createManualCheckRunner(options: ManualCheckOptions): RunManualC
         httpMethod: monitor.httpMethod,
         timeoutMs: monitor.timeoutMs,
         expectedStatus: monitor.expectedStatus,
+        claimedUntil: null, // a manual check takes no lease (PULSE-120)
       },
       "manual",
     );

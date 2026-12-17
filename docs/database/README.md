@@ -126,7 +126,8 @@ Conventions:
 | is_active | BOOLEAN | no | Paused monitors are not scheduled |
 | current_status | VARCHAR(7) | no | `unknown` (R4: "not yet checked"), `up`, `down`. Endpoint health only, not incident state |
 | last_checked_at | TIMESTAMPTZ | yes | `checked_at` of the newest check that was **applied** (section 4) |
-| next_check_at | TIMESTAMPTZ | no | When the scheduler should claim it next |
+| next_check_at | TIMESTAMPTZ | no | When the scheduler should claim it next. Set one interval after each scheduled check |
+| claimed_until | TIMESTAMPTZ | yes | Lease of a running scheduled check (PULSE-120). NULL = not claimed. A lease that has passed can be claimed again (crash recovery) |
 
 ### check_results (R3, R4)
 | Column | Type | Null | Rules |
@@ -225,18 +226,26 @@ The API computes `url_normalized` before insert or update. The proposed rules:
 
 Endpoint health (`monitors.current_status`) and incident state are updated together, and **only by the newest result**.
 
-**Claiming scheduled work**, so two workers never check the same monitor for the same slot:
+**Claiming scheduled work**, so two workers never check the same monitor at once (PULSE-92). The claim is a lease (PULSE-120). If the worker crashes before saving, the lease runs out and the monitor is claimed again:
 ```sql
 WITH due AS (
   SELECT id FROM monitors
   WHERE is_active AND next_check_at <= now()
+    AND (claimed_until IS NULL OR claimed_until <= now())
   ORDER BY next_check_at
   LIMIT 20
   FOR UPDATE SKIP LOCKED
 )
-UPDATE monitors m SET next_check_at = now() + make_interval(secs => m.interval_seconds)
+UPDATE monitors m
+SET claimed_until = date_trunc('milliseconds', now() + make_interval(secs => m.timeout_ms / 1000.0 + 60))
 FROM due WHERE m.id = due.id
-RETURNING m.id, m.url, m.http_method, m.timeout_ms, m.expected_status;
+RETURNING m.id, m.url, m.http_method, m.timeout_ms, m.expected_status, m.claimed_until;
+```
+Saving a **scheduled** check releases the lease and schedules the next one, but only if the lease is still the one this worker took:
+```sql
+UPDATE monitors
+SET claimed_until = NULL, next_check_at = GREATEST($checked_at + make_interval(secs => interval_seconds), now())
+WHERE id = $m AND claimed_until = $lease;
 ```
 
 **Completing a check.** Manual and scheduled checks use the same procedure, in one transaction:

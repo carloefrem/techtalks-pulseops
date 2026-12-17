@@ -3,39 +3,57 @@ import { completeCheck, type CompletedCheck, type OnCheckSaved } from "../monito
 import { runHttpCheck, type CheckTarget, type HttpCheckDeps, type HttpCheckResult } from "../monitoring/httpCheck.js";
 
 /**
- * The scheduled check worker (R3, PULSE-92). Runs as its own process (src/worker/main.ts).
+ * The scheduled check worker (R3, PULSE-92; reliability PULSE-120). Runs as its own process
+ * (src/worker/main.ts).
  *
  * Every tick it claims due monitors and checks them, never more than `concurrency` at once.
- * Claiming moves `next_check_at` forward by the monitor's interval in the same statement that
- * selects it (`FOR UPDATE SKIP LOCKED`), so two workers, or two ticks, never check the same
- * monitor for the same slot (docs/database/README.md §4 "Claiming scheduled work").
+ * A claim is a LEASE (`claimed_until`), taken with `FOR UPDATE SKIP LOCKED`, so two workers or two
+ * ticks never check the same monitor at once (docs/database/README.md §4 "Claiming scheduled work").
+ * Saving the scheduled check moves `next_check_at` forward and clears the lease. If the worker
+ * crashes first, the lease runs out and the monitor is claimed again, so it never stops being checked.
  */
 export interface ClaimedMonitor extends CheckTarget {
   id: bigint;
+  /** The lease this claim holds. Null for a manual check, which takes no lease. */
+  claimedUntil: Date | null;
 }
+
+/** Extra lease time beyond the monitor's own timeout, for DNS, saving the result and a busy database. */
+export const CLAIM_LEASE_MARGIN_SECONDS = 60;
 
 export async function claimDueMonitors(prisma: Pick<PrismaClient, "$queryRaw">, limit: number): Promise<ClaimedMonitor[]> {
   if (limit <= 0) return [];
+  // date_trunc to milliseconds: the lease is later compared with a JavaScript Date, which has no microseconds.
   const rows = await prisma.$queryRaw<
-    { id: bigint; url: string; http_method: string; timeout_ms: number; expected_status: number | null }[]
+    {
+      id: bigint;
+      url: string;
+      http_method: string;
+      timeout_ms: number;
+      expected_status: number | null;
+      claimed_until: Date;
+    }[]
   >`
     WITH due AS (
       SELECT id FROM monitors
       WHERE is_active AND next_check_at <= now()
+        AND (claimed_until IS NULL OR claimed_until <= now())
       ORDER BY next_check_at
       LIMIT ${limit}
       FOR UPDATE SKIP LOCKED
     )
     UPDATE monitors m
-    SET next_check_at = now() + make_interval(secs => m.interval_seconds)
+    SET claimed_until = date_trunc('milliseconds',
+          now() + make_interval(secs => m.timeout_ms / 1000.0 + ${CLAIM_LEASE_MARGIN_SECONDS}))
     FROM due WHERE m.id = due.id
-    RETURNING m.id, m.url, m.http_method, m.timeout_ms, m.expected_status`;
+    RETURNING m.id, m.url, m.http_method, m.timeout_ms, m.expected_status, m.claimed_until`;
   return rows.map((r) => ({
     id: r.id,
     url: r.url,
     httpMethod: r.http_method,
     timeoutMs: r.timeout_ms,
     expectedStatus: r.expected_status,
+    claimedUntil: r.claimed_until,
   }));
 }
 
@@ -55,7 +73,13 @@ export async function checkMonitor(
   trigger: "scheduled" | "manual",
 ): Promise<CompletedCheck | null> {
   const result = await (deps.check ?? runHttpCheck)(monitor, deps.http ?? {});
-  return completeCheck(deps.prisma, { monitorId: monitor.id, trigger, result, onCheckSaved: deps.onCheckSaved });
+  return completeCheck(deps.prisma, {
+    monitorId: monitor.id,
+    trigger,
+    result,
+    onCheckSaved: deps.onCheckSaved,
+    lease: trigger === "scheduled" ? monitor.claimedUntil : null,
+  });
 }
 
 export interface SchedulerOptions extends CheckRunnerDeps {
@@ -75,6 +99,7 @@ export class CheckScheduler {
   private timer: NodeJS.Timeout | null = null;
   private currentTick: Promise<number> | null = null;
   private stopped = true;
+  private stats = { lastLoopAt: null as Date | null, checksDone: 0, checksFailedToSave: 0 };
 
   constructor(private readonly options: SchedulerOptions) {
     if (!Number.isInteger(options.concurrency) || options.concurrency < 1) throw new Error("concurrency must be at least 1");
@@ -90,15 +115,33 @@ export class CheckScheduler {
     this.schedule(0);
   }
 
-  /** Stops claiming new work and waits for the checks already running. */
-  async stop(): Promise<void> {
+  /** For the heartbeat log: when the loop last ran and how much work it has done. */
+  status(): { running: number; lastLoopAt: Date | null; checksDone: number; checksFailedToSave: number } {
+    return { running: this.inFlight.size, ...this.stats };
+  }
+
+  /**
+   * Stops claiming new work and waits for the checks already running, for at most `timeoutMs`.
+   * Returns how many were still running when it gave up (0 = all finished). Their leases run out,
+   * so another worker checks those monitors again (PULSE-120).
+   */
+  async stop(timeoutMs = Number.POSITIVE_INFINITY): Promise<number> {
     this.stopped = true;
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
+    let timer: NodeJS.Timeout | undefined;
+    const gaveUp = new Promise<"timeout">((resolve) => {
+      if (Number.isFinite(timeoutMs)) timer = setTimeout(() => resolve("timeout"), timeoutMs);
+    });
     // A tick may be mid-claim: let it finish, so the monitors it claimed are launched and awaited
-    // below instead of being left claimed but never checked.
-    await this.currentTick?.catch(() => 0);
-    await this.idle();
+    // instead of being left claimed until their lease runs out.
+    const drained = (async () => {
+      await this.currentTick?.catch(() => 0);
+      await this.idle();
+    })();
+    await Promise.race([drained, gaveUp]);
+    clearTimeout(timer);
+    return this.inFlight.size;
   }
 
   /** One pass: claim what fits in the free slots and start those checks. Returns how many started. */
@@ -127,8 +170,13 @@ export class CheckScheduler {
   private launch(monitor: ClaimedMonitor): void {
     const log = this.options.log ?? console;
     const task: Promise<void> = checkMonitor(this.options, monitor, "scheduled")
-      .then(() => undefined)
-      .catch((err: unknown) => log.error(`[worker] check of monitor ${monitor.id} failed to save: ${(err as Error).message}`))
+      .then(() => {
+        this.stats.checksDone += 1;
+      })
+      .catch((err: unknown) => {
+        this.stats.checksFailedToSave += 1;
+        log.error(`[worker] check of monitor ${monitor.id} failed to save: ${(err as Error).message}`);
+      })
       .finally(() => {
         this.inFlight.delete(task);
         // A slot just freed up: look for more due work now instead of waiting a full tick.
@@ -149,6 +197,7 @@ export class CheckScheduler {
   private async loop(): Promise<void> {
     const log = this.options.log ?? console;
     let started = 0;
+    this.stats.lastLoopAt = new Date();
     try {
       started = await this.tick();
     } catch (err) {

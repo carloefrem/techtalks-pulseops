@@ -74,7 +74,7 @@ describe.runIf(enabled)("check worker on PostgreSQL (PULSE-92)", () => {
   });
 
   describe("claimDueMonitors", () => {
-    it("claims only active monitors that are due, and moves next_check_at forward by the interval", async () => {
+    it("claims only active monitors that are due, with a lease of timeout + margin", async () => {
       const due = await newMonitor();
       await newMonitor({ nextCheckAt: new Date(Date.now() + 60_000) });
       await newMonitor({ isActive: false });
@@ -84,7 +84,10 @@ describe.runIf(enabled)("check worker on PostgreSQL (PULSE-92)", () => {
       expect(claimed[0]).toMatchObject({ url: due.url, httpMethod: "GET", timeoutMs: 10000, expectedStatus: null });
 
       const after = await prisma.monitor.findUniqueOrThrow({ where: { id: due.id } });
-      expect(after.nextCheckAt.getTime()).toBeGreaterThan(Date.now() + 55_000);
+      // 10 s timeout + 60 s margin
+      expect(after.claimedUntil?.getTime()).toBe(claimed[0]!.claimedUntil!.getTime());
+      expect(after.claimedUntil!.getTime() - Date.now()).toBeGreaterThan(65_000);
+      expect(after.claimedUntil!.getTime() - Date.now()).toBeLessThan(75_000);
     });
 
     it("never hands the same monitor out twice", async () => {
@@ -275,7 +278,7 @@ describe.runIf(enabled)("check worker on PostgreSQL (PULSE-92)", () => {
     const m = await newMonitor();
     const done = await checkMonitor(
       { prisma, check: async () => up() },
-      { id: m.id, url: m.url, httpMethod: "GET", timeoutMs: 1000, expectedStatus: null },
+      { id: m.id, url: m.url, httpMethod: "GET", timeoutMs: 1000, expectedStatus: null, claimedUntil: null },
       "manual",
     );
     expect(done?.check.trigger).toBe("manual");
