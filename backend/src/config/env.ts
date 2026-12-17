@@ -19,6 +19,14 @@ const EnvSchema = z.object({
     .refine((value) => !value.trim().toLowerCase().startsWith("replace-with"), {
       message: "still has the .env.example placeholder; generate a real secret (see backend/README.md)",
     }),
+  // Reverse proxies in front of the API (0 locally; usually 1 on a hosting platform). Rate limits use the client IP.
+  TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(0),
+  // "Still alive" ping to an outside service (PULSE-117). Unset or empty = heartbeat off (the default locally).
+  HEARTBEAT_URL: z
+    .union([z.literal(""), z.url({ protocol: /^https$/ })])
+    .optional()
+    .transform((value) => value || undefined),
+  HEARTBEAT_INTERVAL_SECONDS: z.coerce.number().int().min(60).max(3600).default(300),
 });
 
 export type Env = z.infer<typeof EnvSchema>;
