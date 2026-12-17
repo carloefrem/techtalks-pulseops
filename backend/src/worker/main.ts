@@ -1,5 +1,6 @@
 import "dotenv/config";
 import { createPrisma } from "../db/prisma.js";
+import { applyCheckToIncidents } from "../incidents/incidentLifecycle.js";
 import { loadWorkerEnv } from "./config.js";
 import { deleteOldChecks } from "./retention.js";
 import { CheckScheduler } from "./scheduler.js";
@@ -20,7 +21,13 @@ try {
 }
 
 const prisma = createPrisma(env.DATABASE_URL);
-const scheduler = new CheckScheduler({ prisma, concurrency: env.WORKER_CONCURRENCY, tickMs: env.WORKER_TICK_MS });
+const scheduler = new CheckScheduler({
+  prisma,
+  concurrency: env.WORKER_CONCURRENCY,
+  tickMs: env.WORKER_TICK_MS,
+  // Opens, continues or recovers incidents in the same transaction as the check (PULSE-94).
+  onCheckSaved: applyCheckToIncidents,
+});
 scheduler.start();
 console.info(
   `[worker] started: concurrency ${env.WORKER_CONCURRENCY}, tick ${env.WORKER_TICK_MS} ms, ` +

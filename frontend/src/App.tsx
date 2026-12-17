@@ -8,6 +8,7 @@ import { IncidentDetailPage } from './pages/IncidentDetailPage'
 import { IncidentsPage } from './pages/IncidentsPage'
 import { LoginPage } from './pages/LoginPage'
 import { MonitorDetailPage } from './pages/MonitorDetailPage'
+import { MonitorEditPage, MonitorNewPage } from './pages/MonitorFormPage'
 import { MonitorsPage } from './pages/MonitorsPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { RegisterPage } from './pages/RegisterPage'
@@ -27,7 +28,9 @@ export default function App() {
           <Route element={<AppLayout />}>
             <Route path="/dashboard" element={<DashboardPage />} />
             <Route path="/monitors" element={<MonitorsPage />} />
+            <Route path="/monitors/new" element={<MonitorNewPage />} />
             <Route path="/monitors/:id" element={<MonitorDetailPage />} />
+            <Route path="/monitors/:id/edit" element={<MonitorEditPage />} />
             <Route path="/incidents" element={<IncidentsPage />} />
             <Route path="/incidents/:id" element={<IncidentDetailPage />} />
           </Route>
