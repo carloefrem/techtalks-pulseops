@@ -97,7 +97,7 @@ export interface SchedulerOptions extends CheckRunnerDeps {
 export class CheckScheduler {
   private readonly inFlight = new Set<Promise<void>>();
   private timer: NodeJS.Timeout | null = null;
-  private ticking = false;
+  private currentTick: Promise<number> | null = null;
   private stopped = true;
   private stats = { lastLoopAt: null as Date | null, checksDone: 0, checksFailedToSave: 0 };
 
@@ -133,22 +133,32 @@ export class CheckScheduler {
     const gaveUp = new Promise<"timeout">((resolve) => {
       if (Number.isFinite(timeoutMs)) timer = setTimeout(() => resolve("timeout"), timeoutMs);
     });
-    await Promise.race([this.idle(), gaveUp]);
+    // A tick may be mid-claim: let it finish, so the monitors it claimed are launched and awaited
+    // instead of being left claimed until their lease runs out.
+    const drained = (async () => {
+      await this.currentTick?.catch(() => 0);
+      await this.idle();
+    })();
+    await Promise.race([drained, gaveUp]);
     clearTimeout(timer);
     return this.inFlight.size;
   }
 
   /** One pass: claim what fits in the free slots and start those checks. Returns how many started. */
   async tick(): Promise<number> {
-    if (this.ticking) return 0;
-    this.ticking = true;
-    try {
+    if (this.currentTick) return 0;
+    const run = (async () => {
       const free = this.options.concurrency - this.inFlight.size;
       const claimed = await claimDueMonitors(this.options.prisma, free);
+      // Launch even if stop() was called meanwhile: these are already claimed, and stop() waits for them.
       for (const monitor of claimed) this.launch(monitor);
       return claimed.length;
+    })();
+    this.currentTick = run;
+    try {
+      return await run;
     } finally {
-      this.ticking = false;
+      this.currentTick = null;
     }
   }
 
