@@ -3,7 +3,6 @@ import { useEffect, useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth'
 import { ApiStatus } from '../components/ApiStatus'
-import { buttonClasses } from '../components/ui/buttonStyles'
 import { DashboardPreview } from '../components/DashboardPreview'
 import { HowItWorks } from '../components/HowItWorks'
 
@@ -67,7 +66,10 @@ export function HomePage() {
               </span>
               <h1 className="text-xl font-bold tracking-tight">PulseOps</h1>
             </div>
-            <Link to="/login" className={buttonClasses('secondary', 'sm')}>
+            <Link
+              to="/login"
+              className="inline-flex items-center justify-center rounded-lg border border-white/20 bg-white/5 px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400"
+            >
               Sign in
             </Link>
           </header>
@@ -84,7 +86,7 @@ export function HomePage() {
                 .
               </h2>
               <p className="mt-5 max-w-xl text-lg text-slate-300">
-                PulseOps checks your endpoints every minute, opens an incident the moment one fails, and keeps a clear record
+                PulseOps checks your endpoints as often as every minute, opens an incident the moment one fails, and keeps a clear record
                 until it's fixed. Built for developers and small teams.
               </p>
               <div className="mt-8 flex flex-wrap items-center gap-4">
@@ -94,7 +96,7 @@ export function HomePage() {
                 >
                   Create account
                 </Link>
-                <a href="#features" className="text-sm font-semibold text-slate-300 transition-colors hover:text-white">
+                <a href="#features" className="rounded text-sm font-semibold text-slate-300 transition-colors hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400">
                   See what it does →
                 </a>
               </div>
@@ -142,7 +144,6 @@ export function HomePage() {
           <p className="mt-3 text-slate-300">Free for the internship demo. Add your first endpoint right after signing up.</p>
           <Link
             to="/register"
-            aria-label="Create your account"
             className="mt-6 inline-flex items-center justify-center rounded-lg bg-emerald-500 px-5 py-2.5 font-semibold text-slate-950 transition-colors hover:bg-emerald-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400"
           >
             Get started

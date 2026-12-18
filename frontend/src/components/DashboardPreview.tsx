@@ -1,20 +1,19 @@
 import { AlertTriangle, Activity } from 'lucide-react'
 
-type Row = { name: string; status: 'up' | 'slow' | 'down'; detail: string }
+type Row = { name: string; status: 'up' | 'down'; detail: string }
 
 const rows: Row[] = [
   { name: 'Payments API', status: 'up', detail: '82 ms' },
-  { name: 'Auth service', status: 'slow', detail: '3.1 s' },
+  { name: 'Auth service', status: 'up', detail: '214 ms' },
   { name: 'Webhooks', status: 'down', detail: '503' },
 ]
 
 const badge: Record<Row['status'], string> = {
   up: 'bg-emerald-400/15 text-emerald-300 ring-emerald-400/30',
-  slow: 'bg-amber-400/15 text-amber-300 ring-amber-400/30',
   down: 'bg-rose-500/15 text-rose-300 ring-rose-400/30',
 }
 
-const label: Record<Row['status'], string> = { up: 'Up', slow: 'Slow', down: 'Down' }
+const label: Record<Row['status'], string> = { up: 'Up', down: 'Down' }
 
 // Response-time line for the mini chart (x 0–100, y 0–40; lower y = faster).
 const points = [30, 28, 31, 27, 29, 26, 30, 12, 8, 10, 27, 28]
