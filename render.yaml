@@ -7,6 +7,9 @@
 #   pulseops-api  (web service)  Express API; applies database migrations on start
 #   pulseops-db   (PostgreSQL)   the database
 #   pulseops-worker              scheduled checks; added once PULSE-92 adds the worker (see the bottom)
+#
+# Live addresses: https://pulseops-web-bikv.onrender.com and https://pulseops-api-rp1c.onrender.com
+# (Render added the -bikv / -rp1c suffixes because the plain names were taken).
 
 databases:
   - name: pulseops-db
@@ -38,12 +41,14 @@ services:
       - key: JWT_SECRET
         generateValue: true # Render creates a long random secret; nobody needs to type one
       - key: FRONTEND_ORIGIN
-        sync: false # set by hand to the pulseops-web URL, e.g. https://pulseops-web.onrender.com
-      # Proxies in front of the API (PULSE-111): pulseops-web's /api rewrite, then Render's load
-      # balancer. Rate limits use the client IP, so this must match the real number of hops.
-      # Confirm on the first deploy (docs/deployment.md, "Check it works").
+        sync: false # set by hand to the pulseops-web URL: https://pulseops-web-bikv.onrender.com
+      # Proxies in front of the API (PULSE-111). Rate limits use the client IP.
+      # Measured on Render (PULSE-98): 3 is right for direct calls to pulseops-api (stable per-client
+      # count, X-Forwarded-For can't be faked). Calls through pulseops-web's /api rewrite pass more
+      # proxies, so they are not limited per client yet. Raising this to fit them would let direct
+      # callers fake their IP. Known issue, see docs/deployment.md "Known issue: rate limit".
       - key: TRUST_PROXY
-        value: "2"
+        value: "3"
 
   - type: web
     name: pulseops-web
