@@ -40,7 +40,7 @@ frontend/
 │   │   ├── monitors.ts        # monitors + checks (later)
 │   │   └── incidents.ts       # incidents + notes + resolve (later)
 │   ├── pages/                 # One file per route
-│   │   ├── HomePage.tsx       # Starter page with API status (PULSE-65 / PULSE-72)
+│   │   ├── HomePage.tsx       # Start page: sign-in links, API status; signed in → /dashboard (PULSE-129)
 │   │   └── NotFoundPage.tsx
 │   ├── components/            # Reusable UI pieces
 │   │   ├── StatusBadge.tsx    #   up / down / unknown ("not yet checked")
@@ -138,7 +138,7 @@ Each page lists the API calls it uses, from `docs/api/README.md` section 5. Only
 
 | Path | Page | API calls | Task |
 |---|---|---|---|
-| `/` | Starter page with API status | `GET /api/health` | PULSE-65, PULSE-72 |
+| `/` | Start page: what PulseOps does, **Create account** / **Sign in** links and API status. A signed-in user is sent to `/dashboard` | `GET /api/auth/me`, `GET /api/health` | PULSE-65, PULSE-72, PULSE-129 |
 | `/register`, `/login` | Sign up / sign in | `POST /api/auth/register`, `POST /api/auth/login` | later (R1) |
 | `/dashboard` | Summary row (monitors, up, down, open incidents; paused monitors count in neither up nor down) and one card per monitor: status, latest response time, last check, open-incident link | `GET /api/monitors` (polled, see below) | PULSE-96 |
 | `/monitors` | My monitors: status, URL as text, edit, delete with confirmation | `GET /api/monitors`, `DELETE /api/monitors/:id` | PULSE-91 |
