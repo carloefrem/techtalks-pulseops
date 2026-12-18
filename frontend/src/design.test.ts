@@ -2,10 +2,11 @@ import { describe, expect, it } from 'vitest'
 
 /**
  * PULSE-133: every page uses the dark start-page look. Light-theme classes (white panels, dark grey
- * text, light borders) would bring back a white section, so no component may use them. Classes with
+ * text, light borders) would bring back a white section, so no component or shared style
+ * module (e.g. `buttonStyles.ts`) may use them. Classes with
  * a state prefix (e.g. the skip link's `focus:bg-white`) are allowed.
  */
-const sources = import.meta.glob(['./**/*.tsx', '!./**/*.test.tsx', '!./test/**'], {
+const sources = import.meta.glob(['./**/*.{ts,tsx}', '!./**/*.test.{ts,tsx}', '!./**/*.d.ts', '!./test/**'], {
   query: '?raw',
   import: 'default',
   eager: true,

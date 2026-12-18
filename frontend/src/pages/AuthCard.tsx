@@ -6,7 +6,7 @@ import { DarkBackdrop } from '../components/ui/DarkBackdrop'
 
 /**
  * Shared frame for /login and /register: the start page's dark grid and glow with the form in a
- * white card (PULSE-132). The logo links back to the start page.
+ * dark card (PULSE-132). The logo links back to the start page.
  */
 export function AuthCard({ title, subtitle, children }: { title: string; subtitle: ReactNode; children: ReactNode }) {
   return (
