@@ -3,6 +3,7 @@ import { createPrisma } from "../../src/db/prisma.js";
 import { checkDatabase } from "../../src/db/checkDatabase.js";
 import type { HttpCheckResult } from "../../src/monitoring/httpCheck.js";
 import { deleteOldChecks } from "../../src/worker/retention.js";
+import { startWorkerRuntime } from "../../src/worker/runtime.js";
 import { CheckScheduler, checkMonitor, claimDueMonitors } from "../../src/worker/scheduler.js";
 import { assertConnectedToTestDatabase, assertSafeTestDatabase } from "../setup/guard.js";
 
@@ -178,6 +179,33 @@ describe.runIf(enabled)("worker reliability on PostgreSQL (PULSE-120)", () => {
       await new Promise((r) => setTimeout(r, 100));
       expect(await prisma.checkResult.count({ where: { monitor: { userId } } })).toBe(0);
       expect(scheduler.status().running).toBe(0);
+    });
+  });
+
+  // The same runtime the API starts when RUN_SCHEDULER_IN_API=true (free hosting, no separate worker).
+  describe("in-process runtime (RUN_SCHEDULER_IN_API)", () => {
+    it("checks due monitors on its own and stops cleanly", async () => {
+      const m = await newMonitor();
+      const runtime = startWorkerRuntime({
+        prisma,
+        env: { WORKER_CONCURRENCY: 2, WORKER_TICK_MS: 500, CHECK_RETENTION_DAYS: 0 },
+        check: async () => up(),
+        log: quiet,
+      });
+      try {
+        const deadline = Date.now() + 5000;
+        while ((await prisma.checkResult.count({ where: { monitorId: m.id } })) === 0 && Date.now() < deadline) {
+          await new Promise((resolve) => setTimeout(resolve, 50));
+        }
+      } finally {
+        expect(await runtime.stop(5000)).toBe(0);
+      }
+      const checks = await prisma.checkResult.findMany({ where: { monitorId: m.id } });
+      expect(checks).toHaveLength(1);
+      expect(checks[0]!.trigger).toBe("scheduled");
+      const after = await prisma.monitor.findUniqueOrThrow({ where: { id: m.id } });
+      expect(after.claimedUntil).toBeNull();
+      expect(after.nextCheckAt.getTime()).toBeGreaterThan(Date.now());
     });
   });
 

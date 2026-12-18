@@ -4,12 +4,13 @@
 #
 # Layout (one public address for the browser, so the login cookie works):
 #   pulseops-web  (static site)  serves the React build and forwards /api/* to pulseops-api
-#   pulseops-api  (web service)  Express API; applies database migrations on start
+#                                live at https://pulseops-web-bikv.onrender.com
+#   pulseops-api  (web service)  Express API; applies database migrations on start. Also runs the
+#                                scheduled checks (RUN_SCHEDULER_IN_API) while there's no paid worker.
+#                                Live at https://pulseops-api-rp1c.onrender.com
 #   pulseops-db   (PostgreSQL)   the database
-#   pulseops-worker              scheduled checks; added once PULSE-92 adds the worker (see the bottom)
-#
-# Live addresses: https://pulseops-web-bikv.onrender.com and https://pulseops-api-rp1c.onrender.com
-# (Render added the -bikv / -rp1c suffixes because the plain names were taken).
+#   pulseops-worker              optional paid worker for scheduled checks (commented out, see the bottom)
+#   (Render added the -bikv / -rp1c suffixes because the plain names were taken.)
 
 databases:
   - name: pulseops-db
@@ -49,6 +50,11 @@ services:
       # callers fake their IP. Known issue, see docs/deployment.md "Known issue: rate limit".
       - key: TRUST_PROXY
         value: "3"
+      # Scheduled monitor checks run inside this service, because Render background workers have no
+      # free plan. A free web service sleeps after ~15 minutes without visitors, and checks stop
+      # while it sleeps: open the site to wake it. Set to "false" if pulseops-worker below is enabled.
+      - key: RUN_SCHEDULER_IN_API
+        value: "true"
 
   - type: web
     name: pulseops-web
@@ -72,9 +78,11 @@ services:
         destination: /index.html
 
   # ---------------------------------------------------------------------------
-  # Monitoring worker: enable when PULSE-92 adds it (backend/src/worker/ and a
-  # "start:worker" script). Render background workers have no free plan; "starter"
-  # is the cheapest paid plan. Uncomment, push, then re-sync the Blueprint.
+  # Optional dedicated monitoring worker (PULSE-92). Checks keep running while the
+  # API sleeps. Render background workers have no free plan; "starter" is the
+  # cheapest paid plan. To switch: uncomment, set RUN_SCHEDULER_IN_API to "false"
+  # on pulseops-api above, push, then re-sync the Blueprint. (Running both is safe,
+  # since claims never overlap, but there's no reason to.)
   # ---------------------------------------------------------------------------
   # - type: worker
   #   name: pulseops-worker
