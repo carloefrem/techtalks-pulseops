@@ -1,3 +1,4 @@
+import { CheckCircle2, Server, Siren, XCircle, type LucideIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { listMonitors } from '../api/monitors'
@@ -72,12 +73,38 @@ function useMonitorsPolling(reloadKey: number): DashboardState {
   return state
 }
 
-function SummaryTile({ label, value, tone = 'text-slate-900', note }: { label: string; value: number; tone?: string; note?: string }) {
+/** Icon badge colours, like the start page's feature cards (PULSE-132). */
+const tileBadge = {
+  slate: 'bg-slate-100 text-slate-700',
+  emerald: 'bg-emerald-50 text-emerald-700',
+  rose: 'bg-rose-50 text-rose-700',
+} as const
+
+function SummaryTile({
+  label,
+  value,
+  icon: Icon,
+  badge = 'slate',
+  tone = 'text-slate-900',
+  note,
+}: {
+  label: string
+  value: number
+  icon: LucideIcon
+  badge?: keyof typeof tileBadge
+  tone?: string
+  note?: string
+}) {
   return (
-    <Card className="p-4">
-      <dt className="text-sm text-slate-500">{label}</dt>
-      <dd className={`mt-1 text-2xl font-semibold ${tone}`}>{value}</dd>
-      {note && <dd className="mt-1 text-xs text-slate-500">{note}</dd>}
+    <Card className="flex items-start gap-4 p-5">
+      <span aria-hidden="true" className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${tileBadge[badge]}`}>
+        <Icon className="h-5 w-5" />
+      </span>
+      <div>
+        <dt className="text-sm text-slate-500">{label}</dt>
+        <dd className={`mt-0.5 text-2xl font-bold ${tone}`}>{value}</dd>
+        {note && <dd className="mt-1 text-xs text-slate-500">{note}</dd>}
+      </div>
     </Card>
   )
 }
@@ -85,7 +112,7 @@ function SummaryTile({ label, value, tone = 'text-slate-900', note }: { label: s
 function MonitorCard({ monitor }: { monitor: Monitor }) {
   return (
     <li data-testid="monitor-card">
-      <Card className="h-full p-4">
+      <Card className="h-full p-5 transition-shadow hover:shadow-md">
         <div className="flex items-start justify-between gap-2">
           <Link
             to={`/monitors/${encodeURIComponent(monitor.id)}`}
@@ -175,10 +202,10 @@ export function DashboardPage() {
             </div>
           )}
           <dl aria-label="Summary" className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
-            <SummaryTile label="Monitors" value={monitors.length} note={paused > 0 ? `${paused} paused` : undefined} />
-            <SummaryTile label="Up" value={up} tone="text-emerald-700" />
-            <SummaryTile label="Down" value={down} tone={down > 0 ? 'text-red-700' : 'text-slate-900'} />
-            <SummaryTile label="Open incidents" value={openIncidents} tone={openIncidents > 0 ? 'text-red-700' : 'text-slate-900'} />
+            <SummaryTile label="Monitors" value={monitors.length} icon={Server} note={paused > 0 ? `${paused} paused` : undefined} />
+            <SummaryTile label="Up" value={up} icon={CheckCircle2} badge="emerald" tone="text-emerald-700" />
+            <SummaryTile label="Down" value={down} icon={XCircle} badge={down > 0 ? 'rose' : 'slate'} tone={down > 0 ? 'text-red-700' : 'text-slate-900'} />
+            <SummaryTile label="Open incidents" value={openIncidents} icon={Siren} badge={openIncidents > 0 ? 'rose' : 'slate'} tone={openIncidents > 0 ? 'text-red-700' : 'text-slate-900'} />
           </dl>
           <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {monitors.map((monitor) => (

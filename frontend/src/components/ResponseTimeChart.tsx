@@ -14,7 +14,7 @@ function CheckDot({ cx, cy, index, payload }: DotProps) {
 }
 
 /**
- * Response-time chart for the monitor detail page (PULSE-93).
+ * Response-time chart for the monitor detail page (PULSE-93). Emerald line to match the start page (PULSE-132).
  * `connectNulls={false}` leaves a gap for checks with no response; the summary below says how many.
  */
 /** Default export so the page can lazy-load Recharts in its own chunk. */
@@ -33,8 +33,8 @@ export default function ResponseTimeChart({ checks }: { checks: CheckResult[] })
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={points} margin={{ top: 8, right: 16, bottom: 0, left: 0 }}>
             <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-            <XAxis dataKey="checkedAt" tickFormatter={formatTime} tick={{ fontSize: 12 }} minTickGap={24} />
-            <YAxis unit=" ms" tick={{ fontSize: 12 }} width={64} allowDecimals={false} />
+            <XAxis dataKey="checkedAt" tickFormatter={formatTime} tick={{ fontSize: 12, fill: '#64748b' }} stroke="#cbd5e1" minTickGap={24} />
+            <YAxis unit=" ms" tick={{ fontSize: 12, fill: '#64748b' }} stroke="#cbd5e1" width={64} allowDecimals={false} />
             <Tooltip
               labelFormatter={(label) => formatDateTime(String(label))}
               formatter={(value) => (value === null || value === undefined ? ['no response', 'Response time'] : [`${value} ms`, 'Response time'])}
@@ -42,8 +42,8 @@ export default function ResponseTimeChart({ checks }: { checks: CheckResult[] })
             <Line
               type="monotone"
               dataKey="responseTimeMs"
-              stroke="#0f172a"
-              strokeWidth={2}
+              stroke="#10b981"
+              strokeWidth={2.5}
               connectNulls={false}
               dot={CheckDot}
               isAnimationActive={false}
