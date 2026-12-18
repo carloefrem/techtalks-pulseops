@@ -65,7 +65,7 @@ Why: `@prisma/adapter-pg` 7.10.1 assumes a UTC session. In any other session, ti
 | `FRONTEND_ORIGIN` | yes | the only origin allowed by CORS |
 | `DATABASE_URL` | yes | your `pulseops_dev` database (every connection runs in UTC, see below) |
 | `TEST_DATABASE_URL` | tests only | your `pulseops_test` database |
-| `TRUST_PROXY` | no | default `0`. Number of reverse proxies in front of the API; set `1` when deployed behind a host's proxy so rate limits see real client IPs |
+| `TRUST_PROXY` | no | default `0`. Number of reverse proxies in front of the API, so rate limits see real client IPs. On Render it is `3` (measured, see [docs/deployment.md](../docs/deployment.md) "Known issue: rate limit") |
 | `JWT_SECRET` | yes | signs login sessions; at least 32 random characters. Generate one with `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"` |
 | `HEARTBEAT_URL` | no | empty = off. `https` ping URL from an outside service (e.g. healthchecks.io). Secret: never logged |
 | `HEARTBEAT_INTERVAL_SECONDS` | no | default `300` (5 min), allowed 60–3600 |
@@ -117,7 +117,7 @@ The result is saved by `src/monitoring/completeCheck.ts` in one transaction (doc
 - **CORS:** only `FRONTEND_ORIGIN` gets `Access-Control-*` headers (with credentials). Any other origin gets none.
 - **Body size:** JSON bodies over 100 kb get `413 PAYLOAD_TOO_LARGE`.
 - **Rate limits:** `POST /api/auth/login` and `/register` share 10 requests per 15 minutes per client IP, then `429 RATE_LIMITED` with `Retry-After`. `POST /api/monitors/:id/checks` allows 6 per minute per signed-in user (`manualCheckRateLimiter()`, mounted after `requireAuth`, which provides the `res.locals.userId` it keys on).
-- **Behind a proxy:** set `TRUST_PROXY=1` when deployed, or every client shares the proxy's IP and one budget. With `TRUST_PROXY=0` (local), a spoofed `X-Forwarded-For` is ignored.
+- **Behind a proxy:** set `TRUST_PROXY` to the number of proxies in front of the API (`3` on Render, measured), or every client shares the proxy's IP and one budget. With `TRUST_PROXY=0` (local), a spoofed `X-Forwarded-For` is ignored.
 - **Known limitations (MVP):** the counters live in memory, so they reset when the server restarts and aren't shared if several API instances run (a Redis store would fix both). Successful logins count toward the limit too, which is fine at 10 per 15 minutes.
 
 ## Database and migrations
