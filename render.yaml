@@ -10,6 +10,7 @@
 #                                Live at https://pulseops-api-rp1c.onrender.com
 #   pulseops-db   (PostgreSQL)   the database
 #   pulseops-worker              optional paid worker for scheduled checks (commented out, see the bottom)
+#   (Render added the -bikv / -rp1c suffixes because the plain names were taken.)
 
 databases:
   - name: pulseops-db
@@ -42,11 +43,13 @@ services:
         generateValue: true # Render creates a long random secret; nobody needs to type one
       - key: FRONTEND_ORIGIN
         sync: false # set by hand to the pulseops-web URL: https://pulseops-web-bikv.onrender.com
-      # Proxies in front of the API (PULSE-111): pulseops-web's /api rewrite, then Render's load
-      # balancer. Rate limits use the client IP, so this must match the real number of hops.
-      # Confirm on the first deploy (docs/deployment.md, "Check it works").
+      # Proxies in front of the API (PULSE-111). Rate limits use the client IP.
+      # Measured on Render (PULSE-98): 3 is right for direct calls to pulseops-api (stable per-client
+      # count, X-Forwarded-For can't be faked). Calls through pulseops-web's /api rewrite pass more
+      # proxies, so they are not limited per client yet. Raising this to fit them would let direct
+      # callers fake their IP. Known issue, see docs/deployment.md "Known issue: rate limit".
       - key: TRUST_PROXY
-        value: "2"
+        value: "3"
       # Scheduled monitor checks run inside this service, because Render background workers have no
       # free plan. A free web service sleeps after ~15 minutes without visitors, and checks stop
       # while it sleeps: open the site to wake it. Set to "false" if pulseops-worker below is enabled.
