@@ -7,7 +7,7 @@ export function PlaceholderPage({ title, description, comingIn }: { title: strin
   return (
     <>
       <PageTitle title={title} description={description} />
-      <Card className="mt-6 border-dashed text-sm text-slate-500 shadow-none">This screen arrives in {comingIn}.</Card>
+      <Card className="mt-6 border-dashed text-sm text-slate-400 shadow-none">This screen arrives in {comingIn}.</Card>
     </>
   )
 }

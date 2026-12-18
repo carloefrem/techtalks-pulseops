@@ -48,7 +48,7 @@ export function LoginPage() {
       subtitle={
         <>
           New to PulseOps?{' '}
-          <Link to="/register" state={location.state} className="font-medium text-emerald-700 underline">
+          <Link to="/register" state={location.state} className="font-medium text-emerald-300 underline">
             Create an account
           </Link>
         </>

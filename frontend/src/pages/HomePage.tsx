@@ -3,7 +3,9 @@ import { useEffect, useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth'
 import { ApiStatus } from '../components/ApiStatus'
-import { buttonClasses } from '../components/ui/buttonStyles'
+import { DarkBackdrop } from '../components/ui/DarkBackdrop'
+import { DashboardPreview } from '../components/DashboardPreview'
+import { HowItWorks } from '../components/HowItWorks'
 
 const features = [
   { icon: Gauge, title: 'Check your endpoints', text: 'On a schedule or on demand, with status and response time recorded every time.' },
@@ -48,38 +50,110 @@ export function HomePage() {
   }
 
   return (
-    <main className="mx-auto max-w-2xl px-4 py-16">
-      <header className="flex items-center gap-3">
-        <Activity aria-hidden="true" className="h-8 w-8 text-emerald-600" />
-        <h1 className="text-3xl font-bold tracking-tight text-slate-900">PulseOps</h1>
-      </header>
-      <p className="mt-3 text-lg text-slate-600">
-        API monitoring and incident tracking for small teams. Know when an endpoint fails, and keep a clear record until
-        it's fixed.
-      </p>
+    <main className="relative isolate overflow-hidden bg-slate-950">
+      <DarkBackdrop />
+      {/* Hero (PULSE-131): dark, with the product preview. */}
+      <div className="text-white">
 
-      <div className="mt-6 flex flex-wrap gap-3">
-        <Link to="/register" className={buttonClasses('primary')}>
-          Create account
-        </Link>
-        <Link to="/login" className={buttonClasses('secondary')}>
-          Sign in
-        </Link>
+        <div className="mx-auto max-w-6xl px-4 sm:px-6">
+          <header className="flex items-center justify-between py-6">
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-500/15 ring-1 ring-emerald-400/30">
+                <Activity aria-hidden="true" className="h-5 w-5 text-emerald-400" />
+              </span>
+              <h1 className="text-xl font-bold tracking-tight">PulseOps</h1>
+            </div>
+            <Link
+              to="/login"
+              className="inline-flex items-center justify-center rounded-lg border border-white/20 bg-white/5 px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400"
+            >
+              Sign in
+            </Link>
+          </header>
+
+          <div className="grid items-center gap-12 pb-20 pt-10 lg:grid-cols-2 lg:pb-28 lg:pt-16">
+            <div>
+              <p className="inline-flex items-center gap-2 rounded-full bg-white/5 px-3 py-1 text-xs font-medium text-emerald-300 ring-1 ring-inset ring-white/10">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                API monitoring and incident tracking
+              </p>
+              <h2 className="mt-6 text-4xl font-bold leading-tight tracking-tight sm:text-5xl">
+                Know the moment{' '}
+                <span className="bg-gradient-to-r from-emerald-300 to-teal-200 bg-clip-text text-transparent">your API breaks</span>
+                .
+              </h2>
+              <p className="mt-5 max-w-xl text-lg text-slate-300">
+                PulseOps checks your endpoints as often as every minute, opens an incident the moment one fails, and keeps a clear record
+                until it's fixed. Built for developers and small teams.
+              </p>
+              <div className="mt-8 flex flex-wrap items-center gap-4">
+                <Link
+                  to="/register"
+                  className="inline-flex items-center justify-center rounded-lg bg-emerald-500 px-5 py-2.5 font-semibold text-slate-950 shadow-lg shadow-emerald-500/20 transition-colors hover:bg-emerald-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400"
+                >
+                  Create account
+                </Link>
+                <a href="#features" className="rounded text-sm font-semibold text-slate-300 transition-colors hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400">
+                  See what it does →
+                </a>
+              </div>
+            </div>
+
+            <DashboardPreview />
+          </div>
+        </div>
       </div>
 
-      <ul className="mt-10 grid gap-4 sm:grid-cols-3">
-        {features.map(({ icon: Icon, title, text }) => (
-          <li key={title} className="rounded-xl border border-slate-200 bg-white p-4">
-            <Icon aria-hidden="true" className="h-5 w-5 text-emerald-600" />
-            <h2 className="mt-2 font-semibold text-slate-900">{title}</h2>
-            <p className="mt-1 text-sm text-slate-600">{text}</p>
-          </li>
-        ))}
-      </ul>
+      {/* Features */}
+      <section id="features" aria-labelledby="features-heading" className="mx-auto max-w-6xl scroll-mt-8 px-4 py-20 sm:px-6">
+        <h2 id="features-heading" className="text-2xl font-bold tracking-tight text-white sm:text-3xl">
+          Everything you need when an endpoint fails
+        </h2>
+        <p className="mt-3 max-w-2xl text-slate-300">One place for health, history and incidents, instead of scattered logs and scripts.</p>
+        <ul className="mt-10 grid gap-6 md:grid-cols-3">
+          {features.map(({ icon: Icon, title, text }, i) => (
+            <li
+              key={title}
+              className="rounded-2xl border border-white/10 bg-slate-900/70 p-6 shadow-sm transition-colors hover:border-emerald-400/30"
+            >
+              <span className={`flex h-11 w-11 items-center justify-center rounded-xl ${featureColors[i % featureColors.length]}`}>
+                <Icon aria-hidden="true" className="h-5 w-5" />
+              </span>
+              <h3 className="mt-4 text-lg font-semibold text-white">{title}</h3>
+              <p className="mt-2 text-sm leading-relaxed text-slate-300">{text}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
 
-      <div className="mt-10">
+      <div className="border-y border-white/10 bg-white/[0.02]">
+        <div className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
+          <HowItWorks />
+        </div>
+      </div>
+
+      {/* Final call to action + live API status */}
+      <section aria-labelledby="cta-heading" className="mx-auto grid max-w-6xl gap-8 px-4 py-20 sm:px-6 lg:grid-cols-2 lg:items-center">
+        <div className="rounded-2xl border border-emerald-400/20 bg-gradient-to-br from-emerald-500/15 via-slate-900/80 to-slate-900/80 p-8 text-white">
+          <h2 id="cta-heading" className="text-2xl font-bold tracking-tight">
+            Start monitoring in a minute
+          </h2>
+          <p className="mt-3 text-slate-300">Free for the internship demo. Add your first endpoint right after signing up.</p>
+          <Link
+            to="/register"
+            className="mt-6 inline-flex items-center justify-center rounded-lg bg-emerald-500 px-5 py-2.5 font-semibold text-slate-950 transition-colors hover:bg-emerald-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400"
+          >
+            Get started
+          </Link>
+        </div>
         <ApiStatus />
-      </div>
+      </section>
+
+      <footer className="border-t border-white/10 py-8 text-center text-sm text-slate-400">
+        PulseOps · API monitoring and incident tracking · TechTalks internship 2026
+      </footer>
     </main>
   )
 }
+
+const featureColors = ['bg-emerald-400/10 text-emerald-300', 'bg-rose-500/10 text-rose-300', 'bg-sky-400/10 text-sky-300']

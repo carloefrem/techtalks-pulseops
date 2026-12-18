@@ -96,15 +96,15 @@ export function IncidentsPage() {
     <>
       <PageTitle title="Incidents" description="Outages detected on your monitors, newest first." />
 
-      <div role="group" aria-label="Filter incidents" className="mt-6 inline-flex rounded-lg border border-slate-300 bg-white p-0.5">
+      <div role="group" aria-label="Filter incidents" className="mt-6 inline-flex rounded-lg border border-white/10 bg-slate-900/70 p-0.5 shadow-sm">
         {FILTERS.map((option) => (
           <button
             key={option.value}
             type="button"
             aria-pressed={filter === option.value}
             onClick={() => selectFilter(option.value)}
-            className={`rounded-md px-3 py-1.5 text-sm font-medium ${
-              filter === option.value ? 'bg-slate-900 text-white' : 'text-slate-700 hover:bg-slate-50'
+            className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 ${
+              filter === option.value ? 'bg-emerald-500 text-slate-950' : 'text-slate-200 hover:bg-white/5'
             }`}
           >
             {option.label}
@@ -113,7 +113,7 @@ export function IncidentsPage() {
       </div>
 
       {data.state === 'loading' && (
-        <p className="mt-6 text-slate-600" role="status">
+        <p className="mt-6 text-slate-300" role="status">
           Loading incidents…
         </p>
       )}
@@ -123,13 +123,13 @@ export function IncidentsPage() {
       {data.state === 'ready' && (
         <Card className="mt-6">
           {data.incidents.length === 0 ? (
-            <p className="text-sm text-slate-500">
+            <p className="text-sm text-slate-400">
               {filter === 'open' ? 'No open incidents. Everything is up.' : filter === 'resolved' ? 'No resolved incidents yet.' : 'No incidents yet.'}
             </p>
           ) : (
             <div className="overflow-x-auto">
               <table className="min-w-full text-left text-sm">
-                <thead className="border-b border-slate-200 text-slate-500">
+                <thead className="border-b border-white/10 text-slate-400">
                   <tr>
                     <th scope="col" className="py-2 pr-4 font-medium">
                       Monitor
@@ -148,13 +148,13 @@ export function IncidentsPage() {
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-white/5">
                   {data.incidents.map((incident) => (
                     <tr key={incident.id} data-testid="incident-row">
                       <td className="py-2 pr-4">
                         <Link
                           to={`/incidents/${encodeURIComponent(incident.id)}`}
-                          className="font-medium text-slate-900 underline-offset-2 hover:underline"
+                          className="font-medium text-white underline-offset-2 hover:underline"
                         >
                           {incident.monitorName}
                         </Link>
@@ -165,8 +165,8 @@ export function IncidentsPage() {
                       <td className="py-2 pr-4">
                         <IncidentStatusBadge status={incident.status} />
                       </td>
-                      <td className="py-2 pr-4 whitespace-nowrap text-slate-700">{formatDateTime(incident.startedAt)}</td>
-                      <td className="py-2 whitespace-nowrap text-slate-700">{formatDateTime(incident.resolvedAt)}</td>
+                      <td className="py-2 pr-4 whitespace-nowrap text-slate-200">{formatDateTime(incident.startedAt)}</td>
+                      <td className="py-2 whitespace-nowrap text-slate-200">{formatDateTime(incident.resolvedAt)}</td>
                     </tr>
                   ))}
                 </tbody>

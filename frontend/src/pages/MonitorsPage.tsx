@@ -79,7 +79,7 @@ export function MonitorsPage() {
       />
 
       {data.state === 'loading' && (
-        <p className="mt-6 text-slate-600" role="status">
+        <p className="mt-6 text-slate-300" role="status">
           Loading monitors…
         </p>
       )}
@@ -88,8 +88,8 @@ export function MonitorsPage() {
 
       {data.state === 'ready' && data.monitors.length === 0 && (
         <Card className="mt-6 text-center">
-          <p className="text-slate-700">You have no monitors yet.</p>
-          <p className="mt-1 text-sm text-slate-500">Add the URL of an API you want PulseOps to check.</p>
+          <p className="text-slate-200">You have no monitors yet.</p>
+          <p className="mt-1 text-sm text-slate-400">Add the URL of an API you want PulseOps to check.</p>
           <Link to="/monitors/new" className={`mt-4 ${buttonClasses('primary', 'md')}`}>
             Add your first monitor
           </Link>
@@ -103,24 +103,24 @@ export function MonitorsPage() {
               <FormAlert>{deleteError}</FormAlert>
             </div>
           )}
-          <ul className="divide-y divide-slate-100">
+          <ul className="divide-y divide-white/5">
             {data.monitors.map((monitor) => (
               <li key={monitor.id} data-testid="monitor-row" className="flex flex-wrap items-center justify-between gap-4 py-4">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <Link
                       to={`/monitors/${encodeURIComponent(monitor.id)}`}
-                      className="font-medium text-slate-900 underline-offset-2 hover:underline"
+                      className="font-medium text-white underline-offset-2 hover:underline"
                     >
                       {monitor.name}
                     </Link>
                     <MonitorStatusBadge status={monitor.currentStatus} />
-                    {!monitor.isActive && <span className="text-xs font-medium text-slate-500">Paused</span>}
+                    {!monitor.isActive && <span className="text-xs font-medium text-slate-400">Paused</span>}
                   </div>
-                  <p className="mt-1 text-sm break-all text-slate-600">
-                    <span className="font-mono text-xs text-slate-500">{monitor.httpMethod}</span> {monitor.url}
+                  <p className="mt-1 text-sm break-all text-slate-300">
+                    <span className="font-mono text-xs text-slate-400">{monitor.httpMethod}</span> {monitor.url}
                   </p>
-                  <p className="mt-1 text-xs text-slate-500">
+                  <p className="mt-1 text-xs text-slate-400">
                     Checked {formatInterval(monitor.intervalSeconds)} · Last checked {formatDateTime(monitor.lastCheckedAt)}
                   </p>
                 </div>
@@ -129,7 +129,7 @@ export function MonitorsPage() {
                     focused Delete button becomes "Yes, delete" and a second Enter deletes the monitor. */}
                 {confirmingId === monitor.id ? (
                   <div key="confirm" role="group" aria-label={`Confirm delete ${monitor.name}`} className="flex flex-wrap items-center gap-2">
-                    <span className="text-sm text-slate-700">Delete it with all its checks, incidents and notes?</span>
+                    <span className="text-sm text-slate-200">Delete it with all its checks, incidents and notes?</span>
                     <Button variant="danger" size="sm" onClick={() => handleDelete(monitor)} disabled={deletingId === monitor.id}>
                       {deletingId === monitor.id ? 'Deleting…' : 'Yes, delete'}
                     </Button>

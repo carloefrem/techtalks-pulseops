@@ -40,11 +40,13 @@ frontend/
 │   │   ├── monitors.ts        # monitors + checks (later)
 │   │   └── incidents.ts       # incidents + notes + resolve (later)
 │   ├── pages/                 # One file per route
-│   │   ├── HomePage.tsx       # Start page: sign-in links, API status; signed in → /dashboard (PULSE-129)
+│   │   ├── HomePage.tsx       # Start page: hero, dashboard preview, features, API status; signed in → /dashboard (PULSE-129, PULSE-131)
 │   │   └── NotFoundPage.tsx
 │   ├── components/            # Reusable UI pieces
 │   │   ├── StatusBadge.tsx    #   up / down / unknown ("not yet checked")
-│   │   └── ApiStatus.tsx      #   shows the health result or the unavailable state
+│   │   ├── ApiStatus.tsx      #   shows the health result or the unavailable state
+│   │   ├── DashboardPreview.tsx #  start-page picture of the dashboard (made-up data, one labelled image) (PULSE-131)
+│   │   └── HowItWorks.tsx     #   start-page "How it works" steps (PULSE-131)
 │   ├── features/              # Feature folders added in later sprints
 │   │   └── monitors/          #   e.g. MonitorList.tsx, MonitorForm.tsx, useMonitors.ts
 │   ├── hooks/                 # Shared hooks
@@ -152,6 +154,8 @@ Each page lists the API calls it uses, from `docs/api/README.md` section 5. Only
 **Dashboard refresh.** `/dashboard` polls `GET /api/monitors` every 30 s while the page is open, and pauses while the browser tab is hidden (`document.visibilityState`), so idle tabs don't keep calling the API.
 
 **Protected routes.** Every route except `/`, `/login` and `/register` calls `GET /api/auth/me` first. A `401` sends the user to `/login` (PRD section 3, "Unauthorized action"). This is a convenience only; the backend's ownership checks are what actually protect the data.
+
+**Visual design (PULSE-131 / PULSE-132 / PULSE-133).** Every page and every section is dark, like the start page: the `slate-950` background with a faint grid and emerald glow (`components/ui/DarkBackdrop.tsx`) behind the whole page, translucent dark cards, light text, the logo badge (`components/ui/BrandMark.tsx`), emerald primary buttons with dark text, emerald focus rings and active tabs, and `rounded-2xl` cards. Pages get this through the shared pieces (`buttonStyles.ts`, `Card`, `PageTitle`, `AppLayout`), so new screens should use those instead of their own colours. Each button variant sets exactly one focus colour and one font weight; two Tailwind utilities for the same property would make the result depend on CSS order (tested in `ui.test.tsx`). `src/design.test.ts` fails if any component uses a light-theme class (`bg-white`, `text-slate-500`…`900`, light borders), so a white section can't come back by accident.
 
 ## 6. API client rules (`api/client.ts`)
 

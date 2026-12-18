@@ -63,7 +63,7 @@ export function RegisterPage() {
       subtitle={
         <>
           Already have an account?{' '}
-          <Link to="/login" state={location.state} className="font-medium text-emerald-700 underline">
+          <Link to="/login" state={location.state} className="font-medium text-emerald-300 underline">
             Sign in
           </Link>
         </>
