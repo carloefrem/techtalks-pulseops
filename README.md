@@ -50,7 +50,7 @@ The list of your monitors, with paused ones marked. **Add monitor** opens a form
 ### Checks
 A monitor's page shows its status, its latest response time, a response-time chart and the paged check history. **Check now** runs a check immediately, up to 6 times a minute.
 
-[Monitor detail](docs/images/monitor-detail.png)
+![Monitor detail](docs/images/monitor-detail.png)
 
 ### Incidents
 All incidents, open and resolved, newest first. An incident shows its monitor, severity, cause, start and resolve times, and the team's notes. **Resolve** is enabled only once the monitor is up again.
