@@ -96,15 +96,15 @@ export function IncidentsPage() {
     <>
       <PageTitle title="Incidents" description="Outages detected on your monitors, newest first." />
 
-      <div role="group" aria-label="Filter incidents" className="mt-6 inline-flex rounded-lg border border-slate-300 bg-white p-0.5">
+      <div role="group" aria-label="Filter incidents" className="mt-6 inline-flex rounded-lg border border-slate-200 bg-white p-0.5 shadow-sm">
         {FILTERS.map((option) => (
           <button
             key={option.value}
             type="button"
             aria-pressed={filter === option.value}
             onClick={() => selectFilter(option.value)}
-            className={`rounded-md px-3 py-1.5 text-sm font-medium ${
-              filter === option.value ? 'bg-slate-900 text-white' : 'text-slate-700 hover:bg-slate-50'
+            className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 ${
+              filter === option.value ? 'bg-emerald-500 text-slate-950' : 'text-slate-700 hover:bg-slate-50'
             }`}
           >
             {option.label}

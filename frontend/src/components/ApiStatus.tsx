@@ -38,7 +38,7 @@ export function ApiStatus({ apiBaseUrl = env.apiBaseUrl }: { apiBaseUrl?: string
   }, [runCheck])
 
   return (
-    <section aria-labelledby="api-status-heading" className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+    <section aria-labelledby="api-status-heading" className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
       <h2 id="api-status-heading" className="text-sm font-semibold uppercase tracking-wide text-slate-500">
         Backend status
       </h2>

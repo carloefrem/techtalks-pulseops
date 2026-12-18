@@ -1,13 +1,15 @@
-import { Activity, LogOut } from 'lucide-react'
+import { LogOut } from 'lucide-react'
 import { useState } from 'react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth'
 import { NAV_ITEMS } from './navigation'
+import { BrandMark } from './ui/BrandMark'
 import { Button } from './ui/Button'
+import { DarkBackdrop } from './ui/DarkBackdrop'
 
 /**
  * App shell for signed-in pages (PULSE-101): header with the app name, main navigation and the
- * logout button (PULSE-110), then the page in <main>.
+ * logout button (PULSE-110), then the page in <main>. Dark header and footer match the start page (PULSE-132).
  */
 export function AppLayout() {
   const auth = useAuth()
@@ -30,18 +32,22 @@ export function AppLayout() {
   }
 
   return (
-    <div className="min-h-screen">
+    <div className="flex min-h-screen flex-col">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-10 focus:rounded-lg focus:bg-white focus:px-3 focus:py-2 focus:shadow"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-20 focus:rounded-lg focus:bg-white focus:px-3 focus:py-2 focus:text-slate-900 focus:shadow"
       >
         Skip to content
       </a>
-      <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
-          <Link to="/dashboard" className="flex items-center gap-2 font-semibold text-slate-900">
-            <Activity aria-hidden="true" className="h-5 w-5 text-emerald-600" />
-            PulseOps
+      {/* Dark header in the start page's style (PULSE-132). */}
+      <header className="relative isolate overflow-hidden border-b border-white/10 bg-slate-950">
+        <DarkBackdrop />
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-8 gap-y-3 px-4 py-4 sm:px-6">
+          <Link
+            to="/dashboard"
+            className="rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-400"
+          >
+            <BrandMark size="sm" />
           </Link>
 
           <nav aria-label="Main" className="order-last w-full sm:order-none sm:w-auto">
@@ -51,8 +57,10 @@ export function AppLayout() {
                   <NavLink
                     to={to}
                     className={({ isActive }) =>
-                      `inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium ${
-                        isActive ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                      `inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400 ${
+                        isActive
+                          ? 'bg-emerald-500/15 text-emerald-300 ring-1 ring-inset ring-emerald-400/30'
+                          : 'text-slate-300 hover:bg-white/5 hover:text-white'
                       }`
                     }
                   >
@@ -66,8 +74,8 @@ export function AppLayout() {
 
           {auth.user && (
             <div className="ml-auto flex items-center gap-3 text-sm">
-              <span className="hidden text-slate-600 md:inline">{auth.user.email}</span>
-              <Button variant="secondary" size="sm" onClick={handleLogout} disabled={loggingOut}>
+              <span className="hidden text-slate-400 md:inline">{auth.user.email}</span>
+              <Button variant="dark" size="sm" onClick={handleLogout} disabled={loggingOut}>
                 <LogOut aria-hidden="true" className="h-4 w-4" />
                 {loggingOut ? 'Logging out…' : 'Log out'}
               </Button>
@@ -75,14 +83,17 @@ export function AppLayout() {
           )}
         </div>
         {logoutFailed && (
-          <p role="alert" className="mx-auto max-w-5xl px-4 pb-3 text-sm text-red-700">
+          <p role="alert" className="mx-auto max-w-6xl px-4 pb-3 text-sm text-rose-300 sm:px-6">
             Could not log out because the API is unavailable. Please try again.
           </p>
         )}
       </header>
-      <main id="main-content" className="mx-auto max-w-5xl px-4 py-8">
+      <main id="main-content" className="mx-auto w-full max-w-6xl flex-1 px-4 py-10 sm:px-6">
         <Outlet />
       </main>
+      <footer className="border-t border-slate-200 py-6 text-center text-sm text-slate-500">
+        PulseOps · API monitoring and incident tracking
+      </footer>
     </div>
   )
 }

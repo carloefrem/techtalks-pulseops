@@ -214,7 +214,7 @@ function IncidentDetail({ id }: { id: string }) {
         ) : (
           <ol className="mt-4 space-y-4" aria-label="Notes, oldest first">
             {incident.notes.map((item) => (
-              <li key={item.id} data-testid="incident-note" className="border-l-2 border-slate-200 pl-4">
+              <li key={item.id} data-testid="incident-note" className="border-l-2 border-emerald-400 pl-4">
                 <p className="text-xs text-slate-500">{formatDateTime(item.createdAt)}</p>
                 {/* Plain text only: React escapes it, and pre-wrap keeps the author's line breaks. */}
                 <p className="mt-1 whitespace-pre-wrap break-words text-slate-900">{item.body}</p>

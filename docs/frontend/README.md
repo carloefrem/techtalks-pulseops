@@ -153,6 +153,8 @@ Each page lists the API calls it uses, from `docs/api/README.md` section 5. Only
 
 **Protected routes.** Every route except `/`, `/login` and `/register` calls `GET /api/auth/me` first. A `401` sends the user to `/login` (PRD section 3, "Unauthorized action"). This is a convenience only; the backend's ownership checks are what actually protect the data.
 
+**Visual design (PULSE-131 / PULSE-132).** Every page uses the start page's look: a dark `slate-950` header (or full-page background on `/login`, `/register` and the 404 page) with a faint grid and emerald glow (`components/ui/DarkBackdrop.tsx`), the logo badge (`components/ui/BrandMark.tsx`), emerald primary buttons with dark text, emerald focus rings and active tabs, and `rounded-2xl` cards. Pages get this through the shared pieces (`buttonStyles.ts`, `Card`, `PageTitle`, `AppLayout`), so new screens should use those instead of their own colours. Each button variant sets exactly one focus colour and one font weight; two Tailwind utilities for the same property would make the result depend on CSS order (tested in `ui.test.tsx`).
+
 ## 6. API client rules (`api/client.ts`)
 
 - Every request uses `VITE_API_BASE_URL`, `credentials: "include"` and `Content-Type: application/json`.
