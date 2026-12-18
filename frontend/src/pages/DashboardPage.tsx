@@ -96,15 +96,20 @@ function SummaryTile({
   note?: string
 }) {
   return (
-    <Card className="flex items-start gap-4 p-5">
-      <span aria-hidden="true" className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${tileBadge[badge]}`}>
-        <Icon className="h-5 w-5" />
-      </span>
-      <div>
-        <dt className="text-sm text-slate-400">{label}</dt>
-        <dd className={`mt-0.5 text-2xl font-bold ${tone}`}>{value}</dd>
-        {note && <dd className="mt-1 text-xs text-slate-400">{note}</dd>}
-      </div>
+    // The Card is the <dl>'s group <div>, so it may only hold <dt>/<dd> directly. The icon sits inside
+    // the <dt> and is positioned into the left gutter, which keeps the label/value pairing intact.
+    <Card className="relative p-5 pl-[4.75rem]">
+      <dt className="text-sm text-slate-400">
+        <span
+          aria-hidden="true"
+          className={`absolute left-5 top-5 flex h-10 w-10 items-center justify-center rounded-xl ${tileBadge[badge]}`}
+        >
+          <Icon className="h-5 w-5" />
+        </span>
+        {label}
+      </dt>
+      <dd className={`mt-0.5 text-2xl font-bold ${tone}`}>{value}</dd>
+      {note && <dd className="mt-1 text-xs text-slate-400">{note}</dd>}
     </Card>
   )
 }

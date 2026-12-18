@@ -1,8 +1,10 @@
-import { Activity, BellRing, Gauge, NotebookPen } from 'lucide-react'
+import { BellRing, Gauge, NotebookPen } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth'
 import { ApiStatus } from '../components/ApiStatus'
+import { BrandMark } from '../components/ui/BrandMark'
+import { buttonClasses } from '../components/ui/buttonStyles'
 import { DarkBackdrop } from '../components/ui/DarkBackdrop'
 import { DashboardPreview } from '../components/DashboardPreview'
 import { HowItWorks } from '../components/HowItWorks'
@@ -57,15 +59,12 @@ export function HomePage() {
 
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
           <header className="flex items-center justify-between py-6">
-            <div className="flex items-center gap-2.5">
-              <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-500/15 ring-1 ring-emerald-400/30">
-                <Activity aria-hidden="true" className="h-5 w-5 text-emerald-400" />
-              </span>
-              <h1 className="text-xl font-bold tracking-tight">PulseOps</h1>
-            </div>
+            <h1>
+              <BrandMark />
+            </h1>
             <Link
               to="/login"
-              className="inline-flex items-center justify-center rounded-lg border border-white/20 bg-white/5 px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400"
+              className={buttonClasses('dark', 'sm')}
             >
               Sign in
             </Link>
@@ -89,7 +88,7 @@ export function HomePage() {
               <div className="mt-8 flex flex-wrap items-center gap-4">
                 <Link
                   to="/register"
-                  className="inline-flex items-center justify-center rounded-lg bg-emerald-500 px-5 py-2.5 font-semibold text-slate-950 shadow-lg shadow-emerald-500/20 transition-colors hover:bg-emerald-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400"
+                  className={buttonClasses('primary', 'lg')}
                 >
                   Create account
                 </Link>
@@ -141,7 +140,7 @@ export function HomePage() {
           <p className="mt-3 text-slate-300">Free for the internship demo. Add your first endpoint right after signing up.</p>
           <Link
             to="/register"
-            className="mt-6 inline-flex items-center justify-center rounded-lg bg-emerald-500 px-5 py-2.5 font-semibold text-slate-950 transition-colors hover:bg-emerald-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400"
+            className={buttonClasses('primary', 'lg', 'mt-6')}
           >
             Get started
           </Link>
