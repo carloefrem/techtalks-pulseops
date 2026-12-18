@@ -9,12 +9,12 @@ const base =
   'inline-flex items-center justify-center gap-2 rounded-lg transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60'
 
 /**
- * Same look as the start page (PULSE-132): emerald primary with dark text, white secondary, and a
- * `dark` variant for buttons that sit on the slate-950 header or backdrop.
+ * Same look as the start page (PULSE-132, PULSE-133): emerald primary with dark text, and dark
+ * outline buttons for `secondary` and `dark` (the whole site is on the slate-950 background).
  */
 const variants: Record<ButtonVariant, string> = {
   primary: 'bg-emerald-500 font-semibold text-slate-950 shadow-sm shadow-emerald-500/20 hover:bg-emerald-400 focus-visible:outline-emerald-500',
-  secondary: 'border border-slate-300 font-medium bg-white text-slate-700 hover:bg-slate-50 focus-visible:outline-emerald-500',
+  secondary: 'border border-white/15 bg-white/5 font-medium text-slate-100 hover:bg-white/10 focus-visible:outline-emerald-400',
   danger: 'bg-red-600 font-medium text-white hover:bg-red-700 focus-visible:outline-red-600',
   dark: 'border border-white/20 font-medium bg-white/5 text-white hover:bg-white/10 focus-visible:outline-emerald-400',
 }

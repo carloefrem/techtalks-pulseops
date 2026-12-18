@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth'
 import { ApiStatus } from '../components/ApiStatus'
+import { DarkBackdrop } from '../components/ui/DarkBackdrop'
 import { DashboardPreview } from '../components/DashboardPreview'
 import { HowItWorks } from '../components/HowItWorks'
 
@@ -49,14 +50,10 @@ export function HomePage() {
   }
 
   return (
-    <main>
+    <main className="relative isolate overflow-hidden bg-slate-950">
+      <DarkBackdrop />
       {/* Hero (PULSE-131): dark, with the product preview. */}
-      <div className="relative isolate overflow-hidden bg-slate-950 text-white">
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 -z-10 bg-[linear-gradient(to_right,rgb(255_255_255/0.04)_1px,transparent_1px),linear-gradient(to_bottom,rgb(255_255_255/0.04)_1px,transparent_1px)] bg-[size:48px_48px]"
-        />
-        <div aria-hidden="true" className="absolute -top-40 left-1/2 -z-10 h-[32rem] w-[48rem] -translate-x-1/2 rounded-full bg-emerald-500/20 blur-3xl" />
+      <div className="text-white">
 
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
           <header className="flex items-center justify-between py-6">
@@ -109,27 +106,27 @@ export function HomePage() {
 
       {/* Features */}
       <section id="features" aria-labelledby="features-heading" className="mx-auto max-w-6xl scroll-mt-8 px-4 py-20 sm:px-6">
-        <h2 id="features-heading" className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+        <h2 id="features-heading" className="text-2xl font-bold tracking-tight text-white sm:text-3xl">
           Everything you need when an endpoint fails
         </h2>
-        <p className="mt-3 max-w-2xl text-slate-600">One place for health, history and incidents, instead of scattered logs and scripts.</p>
+        <p className="mt-3 max-w-2xl text-slate-300">One place for health, history and incidents, instead of scattered logs and scripts.</p>
         <ul className="mt-10 grid gap-6 md:grid-cols-3">
           {features.map(({ icon: Icon, title, text }, i) => (
             <li
               key={title}
-              className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition-shadow hover:shadow-md"
+              className="rounded-2xl border border-white/10 bg-slate-900/70 p-6 shadow-sm transition-colors hover:border-emerald-400/30"
             >
               <span className={`flex h-11 w-11 items-center justify-center rounded-xl ${featureColors[i % featureColors.length]}`}>
                 <Icon aria-hidden="true" className="h-5 w-5" />
               </span>
-              <h3 className="mt-4 text-lg font-semibold text-slate-900">{title}</h3>
-              <p className="mt-2 text-sm leading-relaxed text-slate-600">{text}</p>
+              <h3 className="mt-4 text-lg font-semibold text-white">{title}</h3>
+              <p className="mt-2 text-sm leading-relaxed text-slate-300">{text}</p>
             </li>
           ))}
         </ul>
       </section>
 
-      <div className="border-y border-slate-200 bg-white">
+      <div className="border-y border-white/10 bg-white/[0.02]">
         <div className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
           <HowItWorks />
         </div>
@@ -137,7 +134,7 @@ export function HomePage() {
 
       {/* Final call to action + live API status */}
       <section aria-labelledby="cta-heading" className="mx-auto grid max-w-6xl gap-8 px-4 py-20 sm:px-6 lg:grid-cols-2 lg:items-center">
-        <div className="rounded-2xl bg-slate-950 p-8 text-white">
+        <div className="rounded-2xl border border-emerald-400/20 bg-gradient-to-br from-emerald-500/15 via-slate-900/80 to-slate-900/80 p-8 text-white">
           <h2 id="cta-heading" className="text-2xl font-bold tracking-tight">
             Start monitoring in a minute
           </h2>
@@ -152,11 +149,11 @@ export function HomePage() {
         <ApiStatus />
       </section>
 
-      <footer className="border-t border-slate-200 py-8 text-center text-sm text-slate-500">
+      <footer className="border-t border-white/10 py-8 text-center text-sm text-slate-400">
         PulseOps · API monitoring and incident tracking · TechTalks internship 2026
       </footer>
     </main>
   )
 }
 
-const featureColors = ['bg-emerald-50 text-emerald-700', 'bg-rose-50 text-rose-700', 'bg-sky-50 text-sky-700']
+const featureColors = ['bg-emerald-400/10 text-emerald-300', 'bg-rose-500/10 text-rose-300', 'bg-sky-400/10 text-sky-300']

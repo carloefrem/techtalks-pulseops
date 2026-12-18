@@ -12,8 +12,8 @@ const severityLabels: Record<IncidentSeverity, string> = {
 }
 
 const severityClasses: Record<IncidentSeverity, string> = {
-  critical: 'bg-red-100 text-red-900',
-  major: 'bg-amber-100 text-amber-900',
+  critical: 'bg-rose-500/15 text-rose-200',
+  major: 'bg-amber-400/15 text-amber-200',
 }
 
 /** Severity label (PULSE-112): critical = no response, major = unexpected HTTP status. */

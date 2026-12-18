@@ -25,7 +25,7 @@ describe('base components (PULSE-101)', () => {
 
   it('buttonClasses gives each variant its own colours', () => {
     expect(buttonClasses('primary')).toContain('bg-emerald-500')
-    expect(buttonClasses('secondary')).toContain('border-slate-300')
+    expect(buttonClasses('secondary')).toContain('border-white/15')
     expect(buttonClasses('danger')).toContain('bg-red-600')
   })
 

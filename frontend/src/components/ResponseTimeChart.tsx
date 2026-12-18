@@ -9,12 +9,12 @@ type DotProps = { cx?: number; cy?: number; index?: number; payload?: ChartPoint
 function CheckDot({ cx, cy, index, payload }: DotProps) {
   if (cx === undefined || cy === undefined || payload?.responseTimeMs === null) return <g key={`dot-${index}`} />
   return (
-    <circle key={`dot-${index}`} cx={cx} cy={cy} r={3} fill={payload?.isUp ? '#10b981' : '#ef4444'} stroke="white" strokeWidth={1} />
+    <circle key={`dot-${index}`} cx={cx} cy={cy} r={3} fill={payload?.isUp ? '#10b981' : '#ef4444'} stroke="#0f172a" strokeWidth={1} />
   )
 }
 
 /**
- * Response-time chart for the monitor detail page (PULSE-93). Emerald line to match the start page (PULSE-132).
+ * Response-time chart for the monitor detail page (PULSE-93). Emerald line and dark grid to match the start page (PULSE-132, PULSE-133).
  * `connectNulls={false}` leaves a gap for checks with no response; the summary below says how many.
  */
 /** Default export so the page can lazy-load Recharts in its own chunk. */
@@ -24,7 +24,7 @@ export default function ResponseTimeChart({ checks }: { checks: CheckResult[] })
   const noResponse = points.length - withResponse.length
 
   if (points.length === 0) {
-    return <p className="text-sm text-slate-500">No checks yet, so there is nothing to chart.</p>
+    return <p className="text-sm text-slate-400">No checks yet, so there is nothing to chart.</p>
   }
 
   return (
@@ -32,10 +32,13 @@ export default function ResponseTimeChart({ checks }: { checks: CheckResult[] })
       <div className="h-64 w-full" aria-hidden="true">
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={points} margin={{ top: 8, right: 16, bottom: 0, left: 0 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-            <XAxis dataKey="checkedAt" tickFormatter={formatTime} tick={{ fontSize: 12, fill: '#64748b' }} stroke="#cbd5e1" minTickGap={24} />
-            <YAxis unit=" ms" tick={{ fontSize: 12, fill: '#64748b' }} stroke="#cbd5e1" width={64} allowDecimals={false} />
+            <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
+            <XAxis dataKey="checkedAt" tickFormatter={formatTime} tick={{ fontSize: 12, fill: '#94a3b8' }} stroke="#334155" minTickGap={24} />
+            <YAxis unit=" ms" tick={{ fontSize: 12, fill: '#94a3b8' }} stroke="#334155" width={64} allowDecimals={false} />
             <Tooltip
+              contentStyle={{ background: '#0f172a', border: '1px solid rgb(255 255 255 / 0.1)', borderRadius: 8, color: '#e2e8f0' }}
+              labelStyle={{ color: '#f8fafc' }}
+              cursor={{ stroke: '#334155' }}
               labelFormatter={(label) => formatDateTime(String(label))}
               formatter={(value) => (value === null || value === undefined ? ['no response', 'Response time'] : [`${value} ms`, 'Response time'])}
             />
@@ -51,7 +54,7 @@ export default function ResponseTimeChart({ checks }: { checks: CheckResult[] })
           </LineChart>
         </ResponsiveContainer>
       </div>
-      <figcaption className="mt-2 text-sm text-slate-500">
+      <figcaption className="mt-2 text-sm text-slate-400">
         Response time for the last {points.length} check{points.length === 1 ? '' : 's'}.
         {noResponse > 0 && (
           <>

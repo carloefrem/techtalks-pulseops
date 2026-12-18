@@ -16,8 +16,8 @@ export function AuthCard({ title, subtitle, children }: { title: string; subtitl
         <BrandMark />
       </Link>
       <Card className="mt-8 w-full max-w-md p-8 shadow-2xl shadow-emerald-950/40">
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">{title}</h1>
-        <p className="mt-2 text-sm text-slate-600">{subtitle}</p>
+        <h1 className="text-2xl font-bold tracking-tight text-white">{title}</h1>
+        <p className="mt-2 text-sm text-slate-300">{subtitle}</p>
         <div className="mt-6">{children}</div>
       </Card>
       <p className="mt-8 text-center text-sm text-slate-400">API monitoring and incident tracking for small teams.</p>

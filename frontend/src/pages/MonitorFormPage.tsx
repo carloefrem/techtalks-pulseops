@@ -98,14 +98,14 @@ function MonitorForm({
         />
 
         <div>
-          <label htmlFor={methodId} className="block text-sm font-medium text-slate-700">
+          <label htmlFor={methodId} className="block text-sm font-medium text-slate-200">
             HTTP method
           </label>
           <select
             id={methodId}
             value={values.httpMethod}
             onChange={(event) => set('httpMethod', event.target.value === 'HEAD' ? 'HEAD' : 'GET')}
-            className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900 shadow-sm focus:outline-2 focus:outline-offset-1 focus:outline-emerald-600"
+            className="mt-1 block w-full rounded-lg border border-white/15 bg-slate-900/70 px-3 py-2 text-white shadow-sm focus:outline-2 focus:outline-offset-1 focus:outline-emerald-400"
           >
             <option value="GET">GET</option>
             <option value="HEAD">HEAD</option>
@@ -147,9 +147,9 @@ function MonitorForm({
               type="checkbox"
               checked={values.isActive}
               onChange={(event) => set('isActive', event.target.checked)}
-              className="h-4 w-4 rounded border-slate-300 accent-emerald-600"
+              className="h-4 w-4 rounded border-white/15 accent-emerald-500"
             />
-            <label htmlFor={activeId} className="text-sm text-slate-700">
+            <label htmlFor={activeId} className="text-sm text-slate-200">
               Active (unchecked pauses the scheduled checks)
             </label>
           </div>
@@ -159,7 +159,7 @@ function MonitorForm({
           <Button type="submit" disabled={submitting}>
             {submitting ? 'Saving…' : mode === 'create' ? 'Add monitor' : 'Save changes'}
           </Button>
-          <Link to={cancelTo} className="text-sm font-medium text-slate-600 underline-offset-2 hover:underline">
+          <Link to={cancelTo} className="text-sm font-medium text-slate-300 underline-offset-2 hover:underline">
             Cancel
           </Link>
         </div>
@@ -237,7 +237,7 @@ function MonitorEdit({ id }: { id: string }) {
     <>
       <PageTitle title="Edit monitor" />
       {load.state === 'loading' && (
-        <p className="mt-6 text-slate-600" role="status">
+        <p className="mt-6 text-slate-300" role="status">
           Loading monitor…
         </p>
       )}

@@ -75,9 +75,9 @@ function useMonitorsPolling(reloadKey: number): DashboardState {
 
 /** Icon badge colours, like the start page's feature cards (PULSE-132). */
 const tileBadge = {
-  slate: 'bg-slate-100 text-slate-700',
-  emerald: 'bg-emerald-50 text-emerald-700',
-  rose: 'bg-rose-50 text-rose-700',
+  slate: 'bg-white/10 text-slate-200',
+  emerald: 'bg-emerald-400/10 text-emerald-300',
+  rose: 'bg-rose-500/10 text-rose-300',
 } as const
 
 function SummaryTile({
@@ -85,7 +85,7 @@ function SummaryTile({
   value,
   icon: Icon,
   badge = 'slate',
-  tone = 'text-slate-900',
+  tone = 'text-white',
   note,
 }: {
   label: string
@@ -101,9 +101,9 @@ function SummaryTile({
         <Icon className="h-5 w-5" />
       </span>
       <div>
-        <dt className="text-sm text-slate-500">{label}</dt>
+        <dt className="text-sm text-slate-400">{label}</dt>
         <dd className={`mt-0.5 text-2xl font-bold ${tone}`}>{value}</dd>
-        {note && <dd className="mt-1 text-xs text-slate-500">{note}</dd>}
+        {note && <dd className="mt-1 text-xs text-slate-400">{note}</dd>}
       </div>
     </Card>
   )
@@ -112,11 +112,11 @@ function SummaryTile({
 function MonitorCard({ monitor }: { monitor: Monitor }) {
   return (
     <li data-testid="monitor-card">
-      <Card className="h-full p-5 transition-shadow hover:shadow-md">
+      <Card className="h-full p-5 transition-colors hover:border-emerald-400/30">
         <div className="flex items-start justify-between gap-2">
           <Link
             to={`/monitors/${encodeURIComponent(monitor.id)}`}
-            className="min-w-0 font-medium break-words text-slate-900 underline-offset-2 hover:underline"
+            className="min-w-0 font-medium break-words text-white underline-offset-2 hover:underline"
           >
             {monitor.name}
           </Link>
@@ -124,24 +124,24 @@ function MonitorCard({ monitor }: { monitor: Monitor }) {
         </div>
         <dl className="mt-3 space-y-1 text-sm">
           <div className="flex justify-between gap-2">
-            <dt className="text-slate-500">Latest response</dt>
-            <dd className="text-right text-slate-800">{monitor.latestCheck ? formatResponseTime(monitor.latestCheck) : '–'}</dd>
+            <dt className="text-slate-400">Latest response</dt>
+            <dd className="text-right text-slate-100">{monitor.latestCheck ? formatResponseTime(monitor.latestCheck) : '–'}</dd>
           </div>
           <div className="flex justify-between gap-2">
-            <dt className="text-slate-500">Last checked</dt>
-            <dd className="text-right text-slate-800">{monitor.lastCheckedAt ? formatDateTime(monitor.lastCheckedAt) : 'Not yet'}</dd>
+            <dt className="text-slate-400">Last checked</dt>
+            <dd className="text-right text-slate-100">{monitor.lastCheckedAt ? formatDateTime(monitor.lastCheckedAt) : 'Not yet'}</dd>
           </div>
         </dl>
         <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
           {monitor.openIncidentId && (
             <Link
               to={`/incidents/${encodeURIComponent(monitor.openIncidentId)}`}
-              className="font-medium text-red-700 underline-offset-2 hover:underline"
+              className="font-medium text-rose-300 underline-offset-2 hover:underline"
             >
               Open incident
             </Link>
           )}
-          {!monitor.isActive && <span className="font-medium text-slate-500">Paused</span>}
+          {!monitor.isActive && <span className="font-medium text-slate-400">Paused</span>}
         </div>
       </Card>
     </li>
@@ -167,13 +167,13 @@ export function DashboardPage() {
         title="Dashboard"
         description={
           <>
-            Signed in as <span className="font-medium text-slate-900">{user?.displayName ?? user?.email}</span>.
+            Signed in as <span className="font-medium text-white">{user?.displayName ?? user?.email}</span>.
           </>
         }
       />
 
       {monitors === null && !error && (
-        <p className="mt-6 text-slate-600" role="status">
+        <p className="mt-6 text-slate-300" role="status">
           Loading monitors…
         </p>
       )}
@@ -182,8 +182,8 @@ export function DashboardPage() {
 
       {monitors !== null && monitors.length === 0 && (
         <Card className="mt-6 text-center">
-          <p className="text-slate-700">You have no monitors yet.</p>
-          <p className="mt-1 text-sm text-slate-500">Add an API endpoint and PulseOps starts checking it.</p>
+          <p className="text-slate-200">You have no monitors yet.</p>
+          <p className="mt-1 text-sm text-slate-400">Add an API endpoint and PulseOps starts checking it.</p>
           <Link to="/monitors/new" className={`mt-4 ${buttonClasses('primary', 'md')}`}>
             Add a monitor
           </Link>
@@ -203,9 +203,9 @@ export function DashboardPage() {
           )}
           <dl aria-label="Summary" className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
             <SummaryTile label="Monitors" value={monitors.length} icon={Server} note={paused > 0 ? `${paused} paused` : undefined} />
-            <SummaryTile label="Up" value={up} icon={CheckCircle2} badge="emerald" tone="text-emerald-700" />
-            <SummaryTile label="Down" value={down} icon={XCircle} badge={down > 0 ? 'rose' : 'slate'} tone={down > 0 ? 'text-red-700' : 'text-slate-900'} />
-            <SummaryTile label="Open incidents" value={openIncidents} icon={Siren} badge={openIncidents > 0 ? 'rose' : 'slate'} tone={openIncidents > 0 ? 'text-red-700' : 'text-slate-900'} />
+            <SummaryTile label="Up" value={up} icon={CheckCircle2} badge="emerald" tone="text-emerald-300" />
+            <SummaryTile label="Down" value={down} icon={XCircle} badge={down > 0 ? 'rose' : 'slate'} tone={down > 0 ? 'text-rose-300' : 'text-white'} />
+            <SummaryTile label="Open incidents" value={openIncidents} icon={Siren} badge={openIncidents > 0 ? 'rose' : 'slate'} tone={openIncidents > 0 ? 'text-rose-300' : 'text-white'} />
           </dl>
           <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {monitors.map((monitor) => (
@@ -213,7 +213,7 @@ export function DashboardPage() {
             ))}
           </ul>
           {updatedAt && (
-            <p className="mt-4 text-xs text-slate-500">
+            <p className="mt-4 text-xs text-slate-400">
               Updated {formatDateTime(updatedAt.toISOString())}. Refreshes every 30 seconds while this tab is open.
             </p>
           )}

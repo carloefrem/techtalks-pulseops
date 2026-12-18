@@ -1,5 +1,11 @@
 @import "tailwindcss";
 
+/* Dark everywhere, like the start page (PULSE-133). color-scheme makes native controls
+   (select menus, scrollbars, autofill) dark too. */
+:root {
+  color-scheme: dark;
+}
+
 body {
-  @apply bg-slate-50 text-slate-900 antialiased;
+  @apply bg-slate-950 text-slate-200 antialiased;
 }

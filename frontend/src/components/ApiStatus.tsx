@@ -38,8 +38,8 @@ export function ApiStatus({ apiBaseUrl = env.apiBaseUrl }: { apiBaseUrl?: string
   }, [runCheck])
 
   return (
-    <section aria-labelledby="api-status-heading" className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-      <h2 id="api-status-heading" className="text-sm font-semibold uppercase tracking-wide text-slate-500">
+    <section aria-labelledby="api-status-heading" className="rounded-2xl border border-white/10 bg-slate-900/70 p-6 shadow-sm">
+      <h2 id="api-status-heading" className="text-sm font-semibold uppercase tracking-wide text-slate-400">
         Backend status
       </h2>
 
@@ -53,16 +53,16 @@ export function ApiStatus({ apiBaseUrl = env.apiBaseUrl }: { apiBaseUrl?: string
       </div>
 
       {view.state === 'online' && (
-        <p className="mt-3 text-sm text-slate-600">
+        <p className="mt-3 text-sm text-slate-300">
           The API process is running. This check does not test the database.
         </p>
       )}
 
       {(view.state === 'unavailable' || view.state === 'unexpected') && (
-        <div className="mt-3 space-y-3 text-sm text-slate-600">
+        <div className="mt-3 space-y-3 text-sm text-slate-300">
           {view.state === 'unavailable' && <p>{view.reason}. Is the backend running?</p>}
           <p>
-            API base URL: <code className="rounded bg-slate-100 px-1.5 py-0.5 text-slate-800">{apiBaseUrl}</code>
+            API base URL: <code className="rounded bg-white/10 px-1.5 py-0.5 text-slate-100">{apiBaseUrl}</code>
           </p>
           <Button size="sm" onClick={retry}>
             <RefreshCw aria-hidden="true" className="h-4 w-4" />

@@ -111,7 +111,7 @@ function IncidentDetail({ id }: { id: string }) {
   }
 
   const backLink = (
-    <Link to="/incidents" className="inline-flex items-center gap-1 text-sm text-slate-600 hover:text-slate-900">
+    <Link to="/incidents" className="inline-flex items-center gap-1 text-sm text-slate-300 hover:text-white">
       <ArrowLeft aria-hidden="true" className="h-4 w-4" />
       All incidents
     </Link>
@@ -121,7 +121,7 @@ function IncidentDetail({ id }: { id: string }) {
     return (
       <>
         {backLink}
-        <p className="mt-4 text-slate-600" role="status">
+        <p className="mt-4 text-slate-300" role="status">
           Loading incident…
         </p>
       </>
@@ -161,7 +161,7 @@ function IncidentDetail({ id }: { id: string }) {
       </div>
 
       {isOpen && !canResolve && !resolveError && (
-        <p id="resolve-hint" className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+        <p id="resolve-hint" className="mt-4 rounded-lg border border-amber-400/30 bg-amber-400/10 p-3 text-sm text-amber-200">
           {incident.monitorCurrentStatus === 'down'
             ? MONITOR_STILL_DOWN_MESSAGE
             : 'The monitor has not been checked since this incident started. Resolve it after a check shows it is up.'}
@@ -176,55 +176,55 @@ function IncidentDetail({ id }: { id: string }) {
       <Card className="mt-6">
         <dl className="grid gap-4 sm:grid-cols-3">
           <div>
-            <dt className="text-sm text-slate-500">Status</dt>
+            <dt className="text-sm text-slate-400">Status</dt>
             <dd className="mt-1">
               <IncidentStatusBadge status={incident.status} />
             </dd>
           </div>
           <div>
-            <dt className="text-sm text-slate-500">Severity</dt>
+            <dt className="text-sm text-slate-400">Severity</dt>
             <dd className="mt-1">
               <SeverityBadge severity={incident.severity} />
             </dd>
           </div>
           <div>
-            <dt className="text-sm text-slate-500">Monitor now</dt>
+            <dt className="text-sm text-slate-400">Monitor now</dt>
             <dd className="mt-1 flex items-center gap-2">
               <MonitorStatusBadge status={incident.monitorCurrentStatus} />
-              <Link to={`/monitors/${encodeURIComponent(incident.monitorId)}`} className="text-sm text-slate-600 underline">
+              <Link to={`/monitors/${encodeURIComponent(incident.monitorId)}`} className="text-sm text-slate-300 underline">
                 View monitor
               </Link>
             </dd>
           </div>
           <div>
-            <dt className="text-sm text-slate-500">Started</dt>
-            <dd className="mt-1 text-slate-900">{formatDateTime(incident.startedAt)}</dd>
+            <dt className="text-sm text-slate-400">Started</dt>
+            <dd className="mt-1 text-white">{formatDateTime(incident.startedAt)}</dd>
           </div>
           <div>
-            <dt className="text-sm text-slate-500">Resolved</dt>
-            <dd className="mt-1 text-slate-900">{isOpen ? 'Not yet' : formatDateTime(incident.resolvedAt)}</dd>
+            <dt className="text-sm text-slate-400">Resolved</dt>
+            <dd className="mt-1 text-white">{isOpen ? 'Not yet' : formatDateTime(incident.resolvedAt)}</dd>
           </div>
         </dl>
       </Card>
 
       <Card className="mt-6">
-        <h2 className="text-lg font-semibold text-slate-900">Notes</h2>
+        <h2 className="text-lg font-semibold text-white">Notes</h2>
         {incident.notes.length === 0 ? (
-          <p className="mt-4 text-sm text-slate-500">No notes yet.</p>
+          <p className="mt-4 text-sm text-slate-400">No notes yet.</p>
         ) : (
           <ol className="mt-4 space-y-4" aria-label="Notes, oldest first">
             {incident.notes.map((item) => (
               <li key={item.id} data-testid="incident-note" className="border-l-2 border-emerald-400 pl-4">
-                <p className="text-xs text-slate-500">{formatDateTime(item.createdAt)}</p>
+                <p className="text-xs text-slate-400">{formatDateTime(item.createdAt)}</p>
                 {/* Plain text only: React escapes it, and pre-wrap keeps the author's line breaks. */}
-                <p className="mt-1 whitespace-pre-wrap break-words text-slate-900">{item.body}</p>
+                <p className="mt-1 whitespace-pre-wrap break-words text-white">{item.body}</p>
               </li>
             ))}
           </ol>
         )}
 
         <form onSubmit={handleAddNote} className="mt-6 space-y-3" noValidate>
-          <label htmlFor={noteFieldId} className="block text-sm font-medium text-slate-700">
+          <label htmlFor={noteFieldId} className="block text-sm font-medium text-slate-200">
             Add note
           </label>
           <textarea
@@ -234,12 +234,12 @@ function IncidentDetail({ id }: { id: string }) {
             rows={3}
             maxLength={NOTE_MAX}
             aria-invalid={noteError ? true : undefined}
-            className="block w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-900 shadow-sm focus:outline-2 focus:outline-offset-1 focus:outline-emerald-600"
+            className="block w-full rounded-lg border border-white/15 px-3 py-2 text-white shadow-sm focus:outline-2 focus:outline-offset-1 focus:outline-emerald-400"
             placeholder="What happened, what you tried, who you contacted…"
           />
           {noteError && <FormAlert>{noteError}</FormAlert>}
           <div className="flex items-center justify-between">
-            <span className="text-xs text-slate-500">
+            <span className="text-xs text-slate-400">
               {note.trim().length}/{NOTE_MAX}
             </span>
             <Button type="submit" variant="secondary" size="sm" disabled={savingNote}>

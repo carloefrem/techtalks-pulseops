@@ -16,7 +16,7 @@ export function ProtectedRoute() {
 
   if (auth.status === 'loading') {
     return (
-      <p role="status" className="mx-auto max-w-4xl px-4 py-12 text-slate-600">
+      <p role="status" className="mx-auto max-w-4xl px-4 py-12 text-slate-300">
         Checking your session…
       </p>
     )
@@ -25,7 +25,7 @@ export function ProtectedRoute() {
   if (auth.status === 'error') {
     // We don't know if the user is signed in, so don't pretend they're signed out.
     return (
-      <div role="alert" className="mx-auto max-w-4xl space-y-3 px-4 py-12 text-slate-700">
+      <div role="alert" className="mx-auto max-w-4xl space-y-3 px-4 py-12 text-slate-200">
         <p>{API_UNAVAILABLE_MESSAGE}</p>
         <Button size="sm" onClick={auth.refresh}>
           <RefreshCw aria-hidden="true" className="h-4 w-4" />

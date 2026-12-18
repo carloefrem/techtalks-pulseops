@@ -108,7 +108,7 @@ function MonitorDetail({ id }: { id: string }) {
   }
 
   const backLink = (
-    <Link to="/monitors" className="inline-flex items-center gap-1 text-sm text-slate-600 hover:text-slate-900">
+    <Link to="/monitors" className="inline-flex items-center gap-1 text-sm text-slate-300 hover:text-white">
       <ArrowLeft aria-hidden="true" className="h-4 w-4" />
       All monitors
     </Link>
@@ -118,7 +118,7 @@ function MonitorDetail({ id }: { id: string }) {
     return (
       <>
         {backLink}
-        <p className="mt-4 text-slate-600" role="status">
+        <p className="mt-4 text-slate-300" role="status">
           Loading monitor…
         </p>
       </>
@@ -163,7 +163,7 @@ function MonitorDetail({ id }: { id: string }) {
           {checkMessage.tone === 'error' ? (
             <FormAlert>{checkMessage.text}</FormAlert>
           ) : (
-            <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
+            <p role="status" className="rounded-lg border border-emerald-400/30 bg-emerald-400/10 p-3 text-sm text-emerald-200">
               {checkMessage.text}
             </p>
           )}
@@ -171,7 +171,7 @@ function MonitorDetail({ id }: { id: string }) {
       )}
 
       {monitor.openIncidentId && (
-        <div className="mt-4 flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+        <div className="mt-4 flex items-center gap-2 rounded-lg border border-amber-400/30 bg-amber-400/10 p-3 text-sm text-amber-200">
           <AlertTriangle aria-hidden="true" className="h-4 w-4 shrink-0" />
           <span>
             This monitor has an open incident.{' '}
@@ -185,46 +185,46 @@ function MonitorDetail({ id }: { id: string }) {
       <Card className="mt-6">
         <dl className="grid gap-4 sm:grid-cols-4">
           <div>
-            <dt className="text-sm text-slate-500">Status</dt>
+            <dt className="text-sm text-slate-400">Status</dt>
             <dd className="mt-1">
               <MonitorStatusBadge status={monitor.currentStatus} />
-              {!monitor.isActive && <span className="ml-2 text-sm text-slate-500">(paused)</span>}
+              {!monitor.isActive && <span className="ml-2 text-sm text-slate-400">(paused)</span>}
             </dd>
           </div>
           <div>
-            <dt className="text-sm text-slate-500">Latest response time</dt>
-            <dd className="mt-1 font-medium text-slate-900" data-testid="latest-response-time">
+            <dt className="text-sm text-slate-400">Latest response time</dt>
+            <dd className="mt-1 font-medium text-white" data-testid="latest-response-time">
               {latest ? formatResponseTime(latest) : 'Not yet checked'}
             </dd>
           </div>
           <div>
-            <dt className="text-sm text-slate-500">Last checked</dt>
-            <dd className="mt-1 text-slate-900">{formatDateTime(monitor.lastCheckedAt)}</dd>
+            <dt className="text-sm text-slate-400">Last checked</dt>
+            <dd className="mt-1 text-white">{formatDateTime(monitor.lastCheckedAt)}</dd>
           </div>
           <div>
-            <dt className="text-sm text-slate-500">Schedule</dt>
-            <dd className="mt-1 text-slate-900">{monitor.isActive ? formatInterval(monitor.intervalSeconds) : 'Paused'}</dd>
+            <dt className="text-sm text-slate-400">Schedule</dt>
+            <dd className="mt-1 text-white">{monitor.isActive ? formatInterval(monitor.intervalSeconds) : 'Paused'}</dd>
           </div>
         </dl>
       </Card>
 
       <Card className="mt-6">
-        <h2 className="text-lg font-semibold text-slate-900">Response time</h2>
+        <h2 className="text-lg font-semibold text-white">Response time</h2>
         <div className="mt-4">
-          <Suspense fallback={<p className="text-sm text-slate-500">Loading chart…</p>}>
+          <Suspense fallback={<p className="text-sm text-slate-400">Loading chart…</p>}>
             <ResponseTimeChart checks={checks} />
           </Suspense>
         </div>
       </Card>
 
       <Card className="mt-6">
-        <h2 className="text-lg font-semibold text-slate-900">Check history</h2>
+        <h2 className="text-lg font-semibold text-white">Check history</h2>
         {checks.length === 0 ? (
-          <p className="mt-4 text-sm text-slate-500">No checks yet. Run a check now or wait for the next scheduled one.</p>
+          <p className="mt-4 text-sm text-slate-400">No checks yet. Run a check now or wait for the next scheduled one.</p>
         ) : (
           <div className="mt-4 overflow-x-auto">
             <table className="min-w-full text-left text-sm">
-              <thead className="border-b border-slate-200 text-slate-500">
+              <thead className="border-b border-white/10 text-slate-400">
                 <tr>
                   <th scope="col" className="py-2 pr-4 font-medium">
                     Time
@@ -243,16 +243,16 @@ function MonitorDetail({ id }: { id: string }) {
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-white/5">
                 {checks.map((check) => (
                   <tr key={check.id} data-testid="check-row">
-                    <td className="py-2 pr-4 whitespace-nowrap text-slate-700">{formatDateTime(check.checkedAt)}</td>
+                    <td className="py-2 pr-4 whitespace-nowrap text-slate-200">{formatDateTime(check.checkedAt)}</td>
                     <td className="py-2 pr-4">
                       <StatusBadge tone={check.isUp ? 'up' : 'down'}>{check.isUp ? 'Up' : 'Down'}</StatusBadge>
                     </td>
-                    <td className="py-2 pr-4 text-slate-700">{check.httpStatus ?? '–'}</td>
-                    <td className="py-2 pr-4 whitespace-nowrap text-slate-700">{formatResponseTime(check)}</td>
-                    <td className="py-2 text-slate-700">{check.errorMessage ?? ''}</td>
+                    <td className="py-2 pr-4 text-slate-200">{check.httpStatus ?? '–'}</td>
+                    <td className="py-2 pr-4 whitespace-nowrap text-slate-200">{formatResponseTime(check)}</td>
+                    <td className="py-2 text-slate-200">{check.errorMessage ?? ''}</td>
                   </tr>
                 ))}
               </tbody>
