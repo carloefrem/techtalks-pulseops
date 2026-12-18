@@ -51,6 +51,15 @@ describe("loadEnv", () => {
     expect(() => loadEnv({ ...valid, TRUST_PROXY: "-1" })).toThrow(/TRUST_PROXY/);
   });
 
+  it("keeps the in-process scheduler off unless RUN_SCHEDULER_IN_API is exactly true", () => {
+    expect(loadEnv(valid).RUN_SCHEDULER_IN_API).toBe(false);
+    expect(loadEnv({ ...valid, RUN_SCHEDULER_IN_API: "" }).RUN_SCHEDULER_IN_API).toBe(false);
+    expect(loadEnv({ ...valid, RUN_SCHEDULER_IN_API: "false" }).RUN_SCHEDULER_IN_API).toBe(false);
+    expect(loadEnv({ ...valid, RUN_SCHEDULER_IN_API: "true" }).RUN_SCHEDULER_IN_API).toBe(true);
+    // A typo stops the API instead of silently leaving scheduled checks off.
+    expect(() => loadEnv({ ...valid, RUN_SCHEDULER_IN_API: "ture" })).toThrow(/RUN_SCHEDULER_IN_API/);
+  });
+
   it("rejects an invalid PORT", () => {
     expect(() => loadEnv({ ...valid, PORT: "abc" })).toThrow(/PORT/);
   });

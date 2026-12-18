@@ -27,6 +27,14 @@ const EnvSchema = z.object({
     .optional()
     .transform((value) => value || undefined),
   HEARTBEAT_INTERVAL_SECONDS: z.coerce.number().int().min(60).max(3600).default(300),
+  // Run the scheduled check worker inside the API process (free hosting: Render background workers
+  // need a paid plan). Off by default: locally and with a separate worker, `npm run worker` does it.
+  // Uses the same WORKER_* and CHECK_RETENTION_DAYS settings as the worker (src/worker/config.ts).
+  // Only "true" or "false", so a typo such as "ture" stops the API instead of silently disabling checks.
+  RUN_SCHEDULER_IN_API: z
+    .enum(["true", "false", ""])
+    .default("false")
+    .transform((value) => value === "true"),
 });
 
 export type Env = z.infer<typeof EnvSchema>;
