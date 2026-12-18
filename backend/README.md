@@ -69,6 +69,7 @@ Why: `@prisma/adapter-pg` 7.10.1 assumes a UTC session. In any other session, ti
 | `JWT_SECRET` | yes | signs login sessions; at least 32 random characters. Generate one with `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"` |
 | `HEARTBEAT_URL` | no | empty = off. `https` ping URL from an outside service (e.g. healthchecks.io). Secret: never logged |
 | `HEARTBEAT_INTERVAL_SECONDS` | no | default `300` (5 min), allowed 60–3600 |
+| `RUN_SCHEDULER_IN_API` | no | default `false`. `true` runs the check worker inside the API process (free hosting without a background worker). Only `true`/`false` accepted. The `WORKER_*` and `CHECK_RETENTION_DAYS` settings below then apply to the API too |
 | `WORKER_CONCURRENCY` | no | worker only, default `10`. Most checks running at once (1–100) |
 | `WORKER_TICK_MS` | no | worker only, default `5000`. How often an idle worker looks for due monitors |
 | `WORKER_SHUTDOWN_TIMEOUT_MS` | no | worker only, default `20000`. How long a stopping worker waits for running checks |
@@ -89,7 +90,7 @@ Lesson from the AWS S3 outage (2017): the status page depended on the system tha
 
 ## Check worker (PULSE-92, PULSE-120)
 
-`npm run worker` starts the scheduled checker as a separate process. Each tick it **claims** active monitors that are due (`next_check_at` has passed) and not already claimed. One `UPDATE … FROM (SELECT … FOR UPDATE SKIP LOCKED) RETURNING` sets a **lease**, `claimed_until`, of the monitor's timeout plus 60 s. Two workers, or two ticks, can't check the same monitor at once. It claims only as many monitors as it has free slots (`WORKER_CONCURRENCY`), so a claimed monitor is checked right away.
+`npm run worker` starts the scheduled checker as a separate process. With `RUN_SCHEDULER_IN_API=true`, the API starts the same runtime (`src/worker/runtime.ts`: scheduler, heartbeat log, retention, graceful stop) in its own process instead; production uses this because Render background workers need a paid plan (docs/deployment.md). Each tick it **claims** active monitors that are due (`next_check_at` has passed) and not already claimed. One `UPDATE … FROM (SELECT … FOR UPDATE SKIP LOCKED) RETURNING` sets a **lease**, `claimed_until`, of the monitor's timeout plus 60 s. Two workers, or two ticks, can't check the same monitor at once. It claims only as many monitors as it has free slots (`WORKER_CONCURRENCY`), so a claimed monitor is checked right away.
 
 Each check (`src/monitoring/httpCheck.ts`) runs the URL safety rules again and connects only to the addresses it just checked. It doesn't follow redirects, and `timeout_ms` bounds the whole attempt. With no HTTP response, `http_status` and `response_time_ms` stay `null` and `error_message` says why. `duration_ms` is always saved.
 
@@ -100,7 +101,7 @@ The result is saved by `src/monitoring/completeCheck.ts` in one transaction (doc
 4. For an applied result, call the `onCheckSaved` hook with the same transaction. PULSE-94 passes `applyCheckToIncidents` there, so a check and its incident change commit together. The manual check endpoint uses the same `checkMonitor()`.
 
 **Reliability (PULSE-120)**
-- **Graceful shutdown:** on `SIGTERM`/`SIGINT` (Render sends `SIGTERM` on every deploy), the worker stops claiming. It waits up to `WORKER_SHUTDOWN_TIMEOUT_MS` for running checks, closes the database pool and exits `0`.
+- **Graceful shutdown:** on `SIGTERM`/`SIGINT` (Render sends `SIGTERM` on every deploy), the worker stops claiming. It waits up to `WORKER_SHUTDOWN_TIMEOUT_MS` for running checks, closes the database pool and exits `0`. Inside the API, the HTTP server finishes its open requests at the same time, and the pool closes after both.
 - **Crash recovery:** if a worker dies mid-check, nothing releases its lease. When `claimed_until` passes, the next tick claims the monitor again, so it never stops being checked. A slow worker whose lease already ran out can't release the new worker's lease.
 - **Retention:** with `CHECK_RETENTION_DAYS` above 0, the worker deletes older check results at startup and then hourly, 1000 rows per statement with a short pause between batches. An incident whose first check is deleted keeps its row (`first_check_id` becomes `null`). The default `0` keeps everything, because retention is still a team decision (BR-05).
 - **Heartbeat:** every minute the worker logs `[worker] heartbeat: last loop …, running …, checks saved …`. A missing line or an old "last loop" in the host's logs means the worker has stalled.

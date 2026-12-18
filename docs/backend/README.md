@@ -55,6 +55,7 @@ backend/
 │   │   ├── httpCheck.ts        # Performs one check with timeouts, limits and redirect handling
 │   │   └── completeCheck.ts    # Saves a result + updates status/incidents (docs/database section 4)
 │   ├── worker/scheduler.ts     # Claims due monitors and runs checks (process model decided in PULSE-24)
+│   ├── worker/runtime.ts       # Scheduler + heartbeat log + retention; run by the worker or the API
 │   ├── lib/ids.ts              # BIGINT <-> decimal string helpers (IDs are strings in JSON)
 │   └── middleware/             # notFound.ts, errorHandler.ts, validate.ts, requireAuth.ts
 ├── scripts/                    # Dev tooling, not compiled into dist/
@@ -292,7 +293,7 @@ The implementation should use a maintained IP-parsing library (for example `ipad
 |---|---|
 | Who authorizes implementation, and where it is recorded (section 0) | **Resolved:** Carlo, 21 Nov 2026, on PULSE-28 |
 | Authentication method (session cookie vs JWT in an httpOnly cookie) | Open (TDD) |
-| Worker process model and concurrency (inside the API process, or separate) | Open (PULSE-24, Majd). The claim and completion procedure works either way |
+| Worker process model and concurrency (inside the API process, or separate) | Open (PULSE-24, Majd). Both are supported: `npm run worker`, or `RUN_SCHEDULER_IN_API=true`. The Render deploy uses the API for now because a background worker needs a paid plan (Carlo, 18 Dec 2026) |
 | Response-time semantics when there is no HTTP response | Open (PRD; Carlo with Majd and Mirla) |
 | Severity values and rule | **Resolved (PULSE-112):** `critical` (no HTTP response) / `major` (unexpected status), set from the first failing check. See `docs/api/README.md` §5.5 |
 | URL equivalence (duplicate rules) | Proposal in the database design, section 3.3 (Gaelle with Mirla) |

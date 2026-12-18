@@ -9,10 +9,15 @@ import { PrismaUserRepository } from "./modules/auth/prismaUserRepository.js";
 import { createManualCheckRunner, PrismaCheckRepository } from "./modules/checks/prismaCheckRepository.js";
 import { PrismaIncidentRepository } from "./modules/incidents/prismaIncidentRepository.js";
 import { PrismaMonitorRepository } from "./modules/monitors/prismaMonitorRepository.js";
+import { loadWorkerEnv, type WorkerEnv } from "./worker/config.js";
+import { startWorkerRuntime } from "./worker/runtime.js";
 
 let env;
+let workerEnv: WorkerEnv | undefined;
 try {
   env = loadEnv();
+  // Scheduled checks inside the API (free hosting). Validated here so bad settings stop the deploy.
+  if (env.RUN_SCHEDULER_IN_API) workerEnv = loadWorkerEnv();
 } catch (error) {
   console.error((error as Error).message);
   process.exit(1);
@@ -50,12 +55,23 @@ const heartbeat = env.HEARTBEAT_URL
   : undefined;
 console.log(heartbeat ? `Heartbeat on, every ${env.HEARTBEAT_INTERVAL_SECONDS} s` : "Heartbeat off (HEARTBEAT_URL not set)");
 
-// Stop cleanly on Ctrl+C or when the process manager asks.
+// Scheduled checks in this process instead of a separate worker (RUN_SCHEDULER_IN_API). Same code as
+// `npm run worker`. On a free Render web service it only runs while the service is awake.
+const worker = workerEnv ? startWorkerRuntime({ prisma, env: workerEnv }) : undefined;
+if (!worker) console.log("Scheduled checks off in the API (RUN_SCHEDULER_IN_API not true); run the worker for them");
+
+// Stop cleanly on Ctrl+C or when the process manager asks. The scheduler stops claiming at once and
+// gets up to WORKER_SHUTDOWN_TIMEOUT_MS for running checks (Render kills the process 30 s after
+// SIGTERM), while the HTTP server finishes its open requests. The pool closes after both.
+let shuttingDown = false;
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.on(signal, () => {
+    if (shuttingDown) return;
+    shuttingDown = true;
     heartbeat?.stop();
-    server.close(() => {
-      void prisma.$disconnect().finally(() => process.exit(0));
-    });
+    const serverClosed = new Promise<void>((resolve) => server.close(() => resolve()));
+    void Promise.all([workerEnv && worker?.stop(workerEnv.WORKER_SHUTDOWN_TIMEOUT_MS), serverClosed])
+      .finally(() => prisma.$disconnect().catch(() => {}))
+      .finally(() => process.exit(0));
   });
 }
