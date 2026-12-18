@@ -2,6 +2,15 @@
 
 PulseOps runs on **[Render](https://render.com)**. [`render.yaml`](../render.yaml) at the repository root is a Render *Blueprint*: Render reads it and creates every service. A teammate can redeploy by following this page.
 
+## Live addresses
+
+| Service | Address |
+|---|---|
+| Site (`pulseops-web`) | https://pulseops-web-bikv.onrender.com |
+| API (`pulseops-api`) | https://pulseops-api-rp1c.onrender.com (the browser reaches it through the site's `/api`) |
+
+Render added the `-bikv` / `-rp1c` suffixes because `pulseops-web` and `pulseops-api` were already taken on `onrender.com`. `FRONTEND_ORIGIN` must be the site address above, and the `/api/*` rewrite in `render.yaml` must point at the API address above. The examples below still say `pulseops-web.onrender.com`: use these addresses instead.
+
 ## What gets created
 
 | Render resource | Type | Plan | What it runs |

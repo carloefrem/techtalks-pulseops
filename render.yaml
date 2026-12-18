@@ -57,10 +57,10 @@ services:
       # VITE_API_BASE_URL is left unset, so the app calls "/api" on its own address (rewrite below).
     routes:
       # Same-origin API: the browser talks only to pulseops-web, which forwards /api/* to the API.
-      # If Render gives the API a different address than pulseops-api.onrender.com, change it here.
+      # Render named the API pulseops-api-rp1c.onrender.com (pulseops-api was taken). Keep this in sync.
       - type: rewrite
         source: /api/*
-        destination: https://pulseops-api.onrender.com/api/*
+        destination: https://pulseops-api-rp1c.onrender.com/api/*
       # React Router: every other path serves the app.
       - type: rewrite
         source: /*
