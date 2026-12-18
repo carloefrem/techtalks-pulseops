@@ -40,11 +40,13 @@ frontend/
 │   │   ├── monitors.ts        # monitors + checks (later)
 │   │   └── incidents.ts       # incidents + notes + resolve (later)
 │   ├── pages/                 # One file per route
-│   │   ├── HomePage.tsx       # Start page: sign-in links, API status; signed in → /dashboard (PULSE-129)
+│   │   ├── HomePage.tsx       # Start page: hero, dashboard preview, features, API status; signed in → /dashboard (PULSE-129, PULSE-131)
 │   │   └── NotFoundPage.tsx
 │   ├── components/            # Reusable UI pieces
 │   │   ├── StatusBadge.tsx    #   up / down / unknown ("not yet checked")
-│   │   └── ApiStatus.tsx      #   shows the health result or the unavailable state
+│   │   ├── ApiStatus.tsx      #   shows the health result or the unavailable state
+│   │   ├── DashboardPreview.tsx #  start-page picture of the dashboard (made-up data, one labelled image) (PULSE-131)
+│   │   └── HowItWorks.tsx     #   start-page "How it works" steps (PULSE-131)
 │   ├── features/              # Feature folders added in later sprints
 │   │   └── monitors/          #   e.g. MonitorList.tsx, MonitorForm.tsx, useMonitors.ts
 │   ├── hooks/                 # Shared hooks
