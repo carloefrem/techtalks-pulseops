@@ -29,7 +29,7 @@ PulseOps lets developers watch their HTTP APIs. You add an endpoint, PulseOps ch
 
 - **Accounts:** register and log in. Every user sees only their own monitors and incidents.
 - **Monitors:** create, view, edit, pause and delete. Each monitor has a URL, a check interval (1 minute to 24 hours, default 5 minutes), a timeout (1 to 30 seconds, default 10) and an optional expected status code.
-- **Checks:** run automatically on each monitor's interval, or on demand with **Check now**. A check is **up** when the endpoint answers with the expected status, or with any 2xx/3xx when none is set.
+- **Checks:** run automatically on each monitor's interval, or on demand with **Run check now**. A check is **up** when the endpoint answers with the expected status, or with any 2xx/3xx when none is set.
 - **Incidents:** a failed check opens an incident, at most one open incident per monitor. Severity is **critical** when there was no response at all (timeout, connection or DNS error, blocked URL) and **major** when the server answered with the wrong status. A successful check records the recovery, but only the owner resolves the incident, and only once the monitor is up again.
 - **Dashboard:** status of every monitor at a glance, refreshed every 30 seconds while the tab is open.
 
@@ -48,9 +48,9 @@ The list of your monitors, with paused ones marked. **Add monitor** opens a form
 ![Add a monitor](docs/images/add-monitor.png)
 
 ### Checks
-A monitor's page shows its status, its latest response time, a response-time chart and the paged check history. **Check now** runs a check immediately, up to 6 times a minute.
+A monitor's page shows its status, its latest response time, a response-time chart and the paged check history. **Run check now** runs a check immediately, up to 6 times a minute.
 
-[Monitor detail](docs/images/monitor-detail.png)
+![Monitor detail](docs/images/monitor-detail.png)
 
 ### Incidents
 All incidents, open and resolved, newest first. An incident shows its monitor, severity, cause, start and resolve times, and the team's notes. **Resolve** is enabled only once the monitor is up again.
@@ -115,7 +115,7 @@ npm test               # backend and frontend tests
 
 Open http://localhost:5173, register an account and add a monitor.
 
-**Scheduled checks locally:** they don't run inside `npm run dev` by default. Start the checker in a second terminal with `npm --prefix backend run worker`, or set `RUN_SCHEDULER_IN_API=true` in `backend\.env`. **Check now** works either way.
+**Scheduled checks locally:** they don't run inside `npm run dev` by default. Start the checker in a second terminal with `npm --prefix backend run worker`, or set `RUN_SCHEDULER_IN_API=true` in `backend\.env`. **Run check now** works either way.
 
 ### Environment variables
 
@@ -162,7 +162,7 @@ Run it on the live site or locally:
 
 1. **Register and log in** as User A.
 2. **Add three monitors** with a 1-minute interval and the default 10 s timeout: `/healthy`, `/slow` and `/flaky`.
-3. **Watch the checks:** the dashboard shows all three **up** with response times, and `/slow` shows a response time of about 3 s. Open a monitor and click **Check now**; the new check appears in the history and the chart. (A `?delay` above the monitor's timeout shows as a timeout instead.)
+3. **Watch the checks:** the dashboard shows all three **up** with response times, and `/slow` shows a response time of about 3 s. Open a monitor and click **Run check now**; the new check appears in the history and the chart. (A `?delay` above the monitor's timeout shows as a timeout instead.)
 4. **Make `/flaky` fail** with `POST /flaky/fail`. Within one interval the monitor turns **down** and exactly one incident opens, with severity **major** (HTTP 503) and its cause. Further failed checks continue the same incident.
 5. **Investigate:** open the incident and add a note. Resolving now is refused, because the monitor is still down.
 6. **Make `/flaky` recover** with `POST /flaky/recover`. The next check shows **up**. **Resolve** the incident; it moves to resolved with its resolve time.
@@ -235,7 +235,7 @@ Every pull request to `main`, and every push to `main`, runs [`.github/workflows
 - Every monitor and incident query is scoped to its owner; another user's IDs return `404`.
 - Monitored URLs must be public HTTP(S) addresses. Private and internal networks are blocked, checked again on every request, redirects are not followed, and every check has a timeout.
 - All API input is validated with Zod. JSON bodies over 100 kb are refused.
-- Strict security headers (helmet), CORS for the site only, and rate limits on login, register and **Check now**.
+- Strict security headers (helmet), CORS for the site only, and rate limits on login, register and **Run check now**.
 - No secrets in the repository: `.env` files are ignored, and Render generates `JWT_SECRET` in production.
 
 Details: [backend/README.md](backend/README.md) "Security".
