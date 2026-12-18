@@ -140,7 +140,7 @@ Each page lists the API calls it uses, from `docs/api/README.md` section 5. Only
 
 | Path | Page | API calls | Task |
 |---|---|---|---|
-| `/` | Start page: what PulseOps does, **Create account** / **Sign in** links and API status. A signed-in user is sent to `/dashboard` | `GET /api/auth/me`, `GET /api/health` | PULSE-65, PULSE-72, PULSE-129 |
+| `/` | Start page: what PulseOps does, **Create account** / **Sign in** links and API status. A signed-in user is sent to `/dashboard`. While the session check loads, the page waits up to 800 ms (`START_PAGE_GRACE_MS`) before showing, so signed-in users don't see it flash | `GET /api/auth/me`, `GET /api/health` | PULSE-65, PULSE-72, PULSE-129, PULSE-130 |
 | `/register`, `/login` | Sign up / sign in | `POST /api/auth/register`, `POST /api/auth/login` | later (R1) |
 | `/dashboard` | Summary row (monitors, up, down, open incidents; paused monitors count in neither up nor down) and one card per monitor: status, latest response time, last check, open-incident link | `GET /api/monitors` (polled, see below) | PULSE-96 |
 | `/monitors` | My monitors: status, URL as text, edit, delete with confirmation | `GET /api/monitors`, `DELETE /api/monitors/:id` | PULSE-91 |

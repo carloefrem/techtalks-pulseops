@@ -1,4 +1,5 @@
 import { Activity, BellRing, Gauge, NotebookPen } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth'
 import { ApiStatus } from '../components/ApiStatus'
@@ -13,14 +14,40 @@ const features = [
 ]
 
 /**
+ * How long `/` waits for the session check before showing the start page anyway. Short enough that a
+ * signed-out visitor barely notices, long enough that a normal GET /api/auth/me answers first, so a
+ * signed-in user goes straight to the dashboard without the start page flashing (PULSE-130).
+ */
+export const START_PAGE_GRACE_MS = 800
+
+/**
  * Public start page (PULSE-129, replaces the PULSE-65 starter page). Signed-in users go straight to
- * the dashboard; everyone else sees what PulseOps does and the way in. While the session check is
- * still running, or the API can't be reached, the links stay visible instead of blocking the page.
+ * the dashboard; everyone else sees what PulseOps does and the way in. If the session check is slow
+ * (the free API waking up can take a minute) or fails, the links still appear after the grace period
+ * instead of leaving the visitor on a loading state.
  */
 export function HomePage() {
   const auth = useAuth()
+  const loading = auth.status === 'loading'
+  const [graceOver, setGraceOver] = useState(false)
+
+  useEffect(() => {
+    if (!loading) return
+    const timer = setTimeout(() => setGraceOver(true), START_PAGE_GRACE_MS)
+    return () => clearTimeout(timer)
+  }, [loading])
 
   if (auth.status === 'authenticated') return <Navigate to="/dashboard" replace />
+
+  if (loading && !graceOver) {
+    return (
+      <main className="mx-auto max-w-2xl px-4 py-16">
+        <p role="status" className="sr-only">
+          Loading…
+        </p>
+      </main>
+    )
+  }
 
   return (
     <main>
